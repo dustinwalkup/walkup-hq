@@ -1,3 +1,6 @@
+import { birthdayWelcomeRoutes } from './routes/birthday-welcome.ts';
+import {travelRoutes} from './routes/travel.ts';
+import {awayRoutes} from './routes/away.ts';
 import { weeklyPlanningRoutes } from './routes/weekly-planning.ts';
 import { runEventLiveActivities } from './event-live-activities.ts';
 import { eventFollowsRoutes } from './routes/event-follows.ts';
@@ -34,6 +37,7 @@ import { choresRoutes } from './routes/chores.ts';
 import { choreSuggestionsRoutes } from './routes/chore-suggestions.ts';
 import { choreLibraryRoutes } from './routes/chore-library.ts';
 import { mealsRoutes } from './routes/meals.ts';
+import { recipeTagRoutes } from './routes/recipe-tags.ts';
 import { restaurantRoutes } from './routes/restaurants.ts';
 import { recipeShareRoutes } from './routes/recipe-share.ts';
 import { leaderboardRoutes } from './routes/leaderboard.ts';
@@ -57,6 +61,7 @@ import { contactsRoutes } from './routes/contacts.ts';
 import { stickersRoutes } from './routes/stickers.ts';
 import { memberStatsRoutes } from './routes/member-stats.ts';
 import { checkInRoutes } from './routes/check-in.ts';
+import { countdownRoutes } from './routes/countdown.ts';
 import { tempCheckRoutes } from './routes/temp-check.ts';
 import { journalRoutes } from './routes/journal.ts';
 import { insightsRoutes } from './routes/insights.ts';
@@ -206,6 +211,7 @@ export function createApp() {
   app.route('/', quietPinRoutes);
   app.route('/', appearanceRoutes);
   app.route('/', membersRoutes);
+  app.route('/', birthdayWelcomeRoutes);
   app.route('/', accountsRoutes);
   app.route('/', oauthRoutes);
   app.route('/', providersRoutes);
@@ -220,6 +226,7 @@ export function createApp() {
   app.route('/', choreLibraryRoutes);
   app.route('/', recipeShareRoutes); // before mealsRoutes; /r/* is public (the token is the credential)
   app.route('/', mealsRoutes);
+  app.route('/', recipeTagRoutes);
   app.route('/', restaurantRoutes);
   app.route('/', leaderboardRoutes);
   app.route('/', listsRoutes);
@@ -230,6 +237,7 @@ export function createApp() {
   app.route('/', stickersRoutes);
   app.route('/', memberStatsRoutes);
   app.route('/', checkInRoutes);
+  app.route('/', countdownRoutes);
   app.route('/', tempCheckRoutes);
   app.route('/', journalRoutes);
   app.route('/', insightsRoutes);
@@ -249,6 +257,8 @@ export function createApp() {
   app.route('/', trackersRoutes);
   app.route('/', newscastRoutes);
   app.route('/', pollsRoutes);
+  app.route('/', travelRoutes);
+  app.route('/', awayRoutes);
   app.route('/', announcementsRoutes);
   app.route('/', inboxRoutes(app)); // sorting adds the task, event or note through their own routes
   app.route('/', outingsRoutes);

@@ -2,6 +2,7 @@ import { EventFollow } from './EventFollow.tsx'
 import { AnnouncementsButton } from './FamilyAnnouncements.tsx'
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { addDays, addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth, startOfDay, startOfMonth, startOfWeek } from 'date-fns'
+import { Choose } from './PickField.tsx'
 import { useApp } from './AppContext.tsx'
 import { api, ApiError, MOCK, stripHtmlToText } from './api.ts'
 import type { CalendarEntry, Category, EventInstance, List, ListItem } from './types.ts'
@@ -15,7 +16,7 @@ import { hideLikeThis, NO_FILTER, type CalendarFilter } from './calendarFilter.t
 import { IDLE_RESET_EVENT } from './App.tsx'
 import { SHORT_LANDSCAPE, SHORT_TABLET, useIsPhone, useMediaQuery, useScreenK } from './useIsPhone.ts'
 import { castScale } from './cast.ts'
-import { announce, filterSortLabel, LoadError, pressable, Segmented, useRovingGrid } from './a11y.tsx'
+import { Switch, announce, filterSortLabel, LoadError, pressable, Segmented, useRovingGrid } from './a11y.tsx'
 import { useDialog } from './dialog.tsx'
 import { effectiveDensity, useDeviceAppearance } from './useTheme.ts'
 import { NowNextCard, TransitionWarnings } from './NowNext.tsx'
@@ -31,6 +32,7 @@ import { eventDraft, outingExtras, type OutingExtras } from './eventDraft.ts'
 import { addMinutes, endAfterStartMove } from './eventEnd.ts'
 import { PollSheet, PollsButton } from './Polls.tsx'
 import { EventOuting, OutingsButton } from './Outings.tsx'
+import { EventTrip } from './tripLinks.tsx'
 import { EventHealthVisit } from './Trackers.tsx'
 import { PriorityBadge } from './PriorityBadge.tsx'
 import { isSingleEmoji } from './emoji.ts'
@@ -1164,6 +1166,7 @@ function EventDetailSheet({ event, members, categories, calendars, canEdit, tz, 
         )}
         {settings.features.meals !== false && <EventOrders eventId={event.id} />}
         {settings.features.outings !== false && <EventOuting eventId={event.id} />}
+        {!!settings.features.trips && <EventTrip eventId={event.id} />}
         {/* Health never on a wall or a kid's device: parents' and grown-ups' own devices only (the server refuses the rest). */}
         {parent && trackerKinds(settings).includes('health') && <EventHealthVisit event={event} />}
         {settings.features.lists && <EventTasks eventId={event.id} canAdd={canEdit} />}
@@ -1324,17 +1327,17 @@ function TravelFields({ minutes, remind, onChange }: { minutes: number | null; r
       <div className="field">
         <label>{t('Travel time')}</label>
         <div style={{ display: 'flex', gap: 8 }}>
-          <select value={custom ? 'custom' : minutes === null ? 'none' : String(minutes)} style={{ flex: 1, minWidth: 0 }}
-            onChange={e => {
-              const v = e.target.value
+          <Choose hideLabel label={t('Travel time')} value={custom ? 'custom' : minutes === null ? 'none' : minutes} style={{ flex: 1, minWidth: 0 }} onChange={next => {
+              const v = next
               if (v === 'custom') { setCustom(true); setDraft(minutes ? String(minutes) : ''); return }
               setCustom(false)
-              onChange(v === 'none' ? null : Number(v), v === 'none' ? false : remind)
-            }}>
-            <option value="none">{t('None')}</option>
-            {TRAVEL_PRESETS.map(m => <option key={m} value={m}>{t('{n} min', { n: m })}</option>)}
-            <option value="custom">{t('Custom…')}</option>
-          </select>
+              onChange(v === 'none' ? null : v, v === 'none' ? false : remind)
+            }} sheet
+            options={[
+              { value: 'none', label: t('None') },
+              ...TRAVEL_PRESETS.map(m => ({ value: m, label: t('{n} min', { n: m }) })),
+              { value: 'custom', label: t('Custom…') },
+            ]} />
           {custom && (
             <input type="number" inputMode="numeric" min={1} max={600} value={draft} placeholder={t('Minutes')} aria-label={t('Travel time in minutes')}
               style={{ width: '7em' }} autoFocus onChange={e => setDraft(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') commit() }} />
@@ -1343,10 +1346,7 @@ function TravelFields({ minutes, remind, onChange }: { minutes: number | null; r
         <div className="settings-row-sub">{t('Only in Kinwall — not added to Google/Outlook.')}</div>
       </div>
       {minutes !== null && (
-        <div className="toggle-row">
-          <label id="travel-remind-label">{t('Remind me before I need to leave')}</label>
-          <button className={`switch ${remind ? 'on' : ''}`} role="switch" aria-checked={remind} aria-labelledby="travel-remind-label" onClick={() => onChange(minutes, !remind)}><span className="knob" /></button>
-        </div>
+        <Switch checked={remind} onChange={() => onChange(minutes, !remind)} label={t('Remind me before I need to leave')} id="travel-remind-label" />
       )}
     </>
   )
@@ -1503,10 +1503,7 @@ export function EventEditSheet({ event, prefill, shared, calendars, offerNewLoca
           aria-invalid={noTitle || undefined} aria-describedby={noTitle ? 'event-title-error' : undefined} />
         {noTitle && <p className="field-error" id="event-title-error" role="alert">{t('Add a title.')}</p>}
       </div>
-      <div className="toggle-row">
-        <label id="event-allday-label">{t('All day')}</label>
-        <button className={`switch ${allDay ? 'on' : ''}`} role="switch" aria-checked={allDay} aria-labelledby="event-allday-label" onClick={() => setAllDay(v => !v)}><span className="knob" /></button>
-      </div>
+      <Switch checked={allDay} onChange={() => setAllDay(v => !v)} label={t('All day')} id="event-allday-label" />
       <div className={allDay ? 'row-2' : 'row-datetime'}>
         <div className="field">
           <label htmlFor="event-start-date">{t('Starts')}</label>
@@ -1534,11 +1531,11 @@ export function EventEditSheet({ event, prefill, shared, calendars, offerNewLoca
       {endBeforeStart && <p className="field-error" id="event-end-error" role="alert">{t('The end has to be after the start.')}</p>}
       {!event && <div className="field">
         <label>{t('Calendar')}</label>
-        <select value={calendarId} onChange={e => setCalendarId(e.target.value)}>
-          {writable.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          {/* No local calendar yet: offer one, created on save, for events that live only in Kinwall */}
-          {!event && offerNewLocal && <option value={NEW_LOCAL_CALENDAR}>{t('Kinwall only (not synced)')}</option>}
-        </select>
+        <Choose hideLabel label={t('Calendar')} value={calendarId} onChange={setCalendarId} sheet
+          options={[
+            ...writable.map(c => ({ value: c.id, label: c.name })),
+            ...(!event && offerNewLocal ? [{ value: NEW_LOCAL_CALENDAR, label: t('Kinwall only (not synced)') }] : []),
+          ]} />
       </div>}
       <div className="field">
         <label htmlFor="event-location">{t('Location (optional)')}</label>
@@ -1565,38 +1562,41 @@ export function EventEditSheet({ event, prefill, shared, calendars, offerNewLoca
       {remindersEditable && (
         <div className="field">
           <label>{t('Reminder')}</label>
-          <select value={reminder} onChange={e => setReminder(e.target.value)}>
-            {initialReminder === 'keep' && <option value="keep">{reminderLabel(ownReminders)}</option>}
-            {/* Outlook has no "use the default" setting to write back */}
-            {calKind !== 'microsoft' && <option value="default">{calKind === 'google' ? t('Google calendar default') : t('Family default')}</option>}
-            {REMINDER_OPTIONS.map(o => <option key={o.value} value={o.value}>{tm(o.label)}</option>)}
-          </select>
+          <Choose hideLabel label={t('Reminder')} value={reminder} onChange={setReminder} sheet
+            options={[
+              ...(initialReminder === 'keep' ? [{ value: 'keep', label: reminderLabel(ownReminders) ?? t('None') }] : []),
+              ...(calKind !== 'microsoft' ? [{ value: 'default', label: calKind === 'google' ? t('Google calendar default') : t('Family default') }] : []),
+              ...REMINDER_OPTIONS.map(o => ({ value: o.value, label: tm(o.label) })),
+            ]} />
         </div>
       )}
       <div className="field">
         <label htmlFor="event-show-as">{t('Show as')}</label>
-        <select id="event-show-as" value={busy ? 'busy' : 'free'} onChange={e => setBusy(e.target.value === 'busy')}>
-          <option value="busy">{t('Busy')}</option>
-          <option value="free">{t("Free (doesn't block time)")}</option>
-        </select>
+        <Choose hideLabel label={t('Show as')} id="event-show-as" value={busy ? 'busy' : 'free'} onChange={next => setBusy(next === 'busy')}
+          options={[
+            { value: 'busy', label: t('Busy') },
+            { value: 'free', label: t("Free (doesn't block time)") },
+          ]} />
       </div>
       {!allDay && <TravelFields minutes={travel.minutes} remind={travel.remind} onChange={(minutes, remind) => setTravel({ minutes, remind })} />}
       <div className="field">
         <label>{t('Repeat')}</label>
-        <select value={rrule} onChange={e => setRrule(e.target.value as RepeatChoice)}>
-          <option value="">{t('Does not repeat')}</option>
-          <option value="daily">{t('Daily')}</option>
-          <option value="weekly">{t('Weekly')}</option>
-          <option value="monthly">{t('Monthly')}</option>
-          <option value="yearly">{t('Yearly')}</option>
-        </select>
+        <Choose hideLabel label={t('Repeat')} value={rrule} onChange={next => setRrule(next as RepeatChoice)}
+          options={[
+            { value: '', label: t('Does not repeat') },
+            { value: 'daily', label: t('Daily') },
+            { value: 'weekly', label: t('Weekly') },
+            { value: 'monthly', label: t('Monthly') },
+            { value: 'yearly', label: t('Yearly') },
+          ]} />
       </div>
       <div className="field">
         <label>{t('Category')}</label>
-        <select value={categoryId ?? ''} onChange={e => setCategoryId(e.target.value || null)}>
-          <option value="">{t('Automatic')}</option>
-          {categories.map(c => <option key={c.id} value={c.id}>{c.emoji ? `${c.emoji} ` : ''}{c.name}</option>)}
-        </select>
+        <Choose hideLabel label={t('Category')} value={categoryId ?? ''} onChange={next => setCategoryId(next || null)} sheet
+          options={[
+            { value: '', label: t('Automatic') },
+            ...categories.map(c => ({ value: c.id, label: `${c.emoji ? `${c.emoji} ` : ''}${c.name}` })),
+          ]} />
         {autoHint && <div className="settings-row-sub">{autoHint}</div>}
         {inSeries && categoryChanged && (
           <Segmented label={t('Apply the category to')} style={{ marginTop: 10 }} value={categoryScope} onChange={setCategoryScope}

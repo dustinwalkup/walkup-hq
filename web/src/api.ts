@@ -15,10 +15,12 @@ import { libraryQuery } from './library.ts'
 import { applyChoreOps, applyListOps, cacheGet, cachePut, clearOffline, enqueue, flush, onOutboxChange, outboxReady, pendingOps, type Dropped, type Op } from './outbox.ts'
 import type { CustomScheme } from './skins.ts'
 import type { PasskeyAuthenticator } from './webauthn.ts'
-import type { BasicChoices, Meal, MealInput, OrderItem, ParsedMenuItem, Recipe, RecipeImport, RecipeInput, RecipePreviewResult, RecipeShare, Restaurant, RestaurantInput, ShoppingProjection } from './meal-types.ts'
+import type { BasicChoices, ReadyInput, MealKitDetail, Meal, MealInput, OrderItem, ParsedMenuItem, Recipe, RecipeTag, RecipeImport, RecipeInput, RecipePreviewResult, RecipeShare, Restaurant, RestaurantInput, ShoppingProjection } from './meal-types.ts'
 import type { SchoolGrade, SchoolRecords, SchoolKid, SchoolKidInput, SchoolDays, SchoolLog, SchoolLogInput, SchoolSubject, SchoolSummary } from './types.ts'
 import type { UpkeepArea, UpkeepDoneInput, UpkeepEntry, UpkeepFile, UpkeepJob, UpkeepJobInput, UpkeepStarter, UpkeepThing, UpkeepThingInput } from './types.ts'
 import type { Outing, OutingCategory, OutingFeed, OutingFeedInput, OutingIdeas, OutingInput, OutingPile, Poll, PollInput, ChoreSuggestion, ChoreSuggestionAnswer, ChoreSuggestionInput, TaskAccount, TaskAppList, TaskLink, PantrySuggestions } from './types.ts'
+import type { ActivityInput, AwayInput, CareInput, AwayPeriod, AwayReview, CalendarPublish, DateChangePreview, LegInput, LinkInput, LinkPreview, StayGroupInput, StayOptionInput, StopInput, Trip, TripInput, TripLinkRef, TripSummary } from './trip-types.ts'
+import type { Countdown, CountdownDayInput, CountdownGate, CountdownLock, CountdownOpened, CountdownWaiting, HolidayShop, StyleOrder, WrapStyle } from './countdown.ts'
 import type { Contact, ContactCategory, ContactInput, ImportPreviewEntry } from './contact-types.ts'
 import type { ActivityChoreProgress, OnlineTidbits, Plugin, PluginActionItem, PluginCatalogEntry,
   Milestone, MilestoneInput, StickerPack, StickerPatch, StickerPlacement, Photo, PhotoQuota, FamilyColoringPage, GooglePhotos, Reward, Redemption, RewardShare, PointAward, PointEntry, MemberStats, StatsPeriod,
@@ -270,7 +272,7 @@ if (!MOCK && typeof window !== 'undefined') {
 async function req<T>(path: string, { quiet, ...opts }: RequestInit & { useAdmin?: boolean; quiet?: boolean } = {}): Promise<T> {
   // Reading a recipe page into a preview changes nothing, so it doesn't flash "Saved"; nor does a
   // write the app makes on its own (`quiet`), since the person didn't save anything.
-  const isChange = !quiet && !!opts.method && opts.method !== 'GET' && !/^api\/(pair\/poll|recipes\/(import-url|parse-text)|restaurants\/(parse-menu|details))$/.test(path)
+  const isChange = !quiet && !!opts.method && opts.method !== 'GET' && !/^api\/(pair\/poll|recipes\/(import-url|parse-text)|restaurants\/(parse-menu|details)|trips\/link-preview|away\/preview)$/.test(path)
   return isChange ? trackSave(send<T>(path, opts)) : send<T>(path, opts)
 }
 
@@ -279,7 +281,7 @@ async function send<T>(path: string, opts: RequestInit & { useAdmin?: boolean })
     const { mockWeeklyPlanningRequest } = await import('./mock-weekly-planning.ts')
     return mockWeeklyPlanningRequest(path, opts) as Promise<T>
   }
-  if (MOCK && /^api\/(meals|recipes|restaurants)([/?]|$)/.test(path)) {
+  if (MOCK && /^api\/(meal-kits|meals|recipes|recipe-tags|restaurants)([/?]|$)/.test(path)) {
     const { mockMealRequest } = await import('./mock-meals.ts')
     return mockMealRequest(path, opts) as Promise<T>
   }
@@ -302,6 +304,10 @@ async function send<T>(path: string, opts: RequestInit & { useAdmin?: boolean })
   if (MOCK && /^api\/inbox([/?]|$)/.test(path)) {
     const { mockInboxRequest } = await import('./mock-inbox.ts')
     return mockInboxRequest(path, opts) as Promise<T>
+  }
+  if (MOCK && /^api\/(trips|away|polls\/trip-)/.test(path)) {
+    const { mockTripRequest } = await import('./mock-trips.ts')
+    return mockTripRequest(path, opts) as Promise<T>
   }
   if (MOCK && /^api\/polls([/?]|$)/.test(path)) {
     const { mockPollRequest } = await import('./mock-polls.ts')
@@ -350,7 +356,10 @@ const del = <T,>(path: string, useAdmin?: boolean) => req<T>(path, { method: 'DE
 const U = (id: string) => encodeURIComponent(id)
 const qs = (q: Record<string, string | undefined>) => { const p = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1])).toString(); return p ? '?' + p : '' }
 
+type TripPart = 'stops' | 'stay-groups' | 'stays' | 'legs' | 'items' | 'care'
 const routinePath = (id: string) => ['api', 'routine-mode', U(id)].join('/')
+
+const recipeTagsPath = 'api/recipe-tags'
 
 export const api = {
   getWeeklyPlanning: (weekStart?: string) => get<WeeklyPlanning>('api/weekly-plan' + qs({ weekStart })),
@@ -368,7 +377,18 @@ export const api = {
   // The server parses vCard text (or checks drafts from the device's contact picker) and finds duplicates.
   previewContactImport: (body: { vcard: string } | { contacts: ContactInput[] }) => MOCK ? mock.previewContactImport(body) : post<{ entries: ImportPreviewEntry[] }>('api/contacts/import/preview', body),
   importContacts: (body: { contacts: ContactInput[]; strategy: 'create' | 'merge'; mergeTargets?: string[]; confirmMerge?: true }) => MOCK ? mock.importContacts(body) : post<{ created: number; merged: number; skipped: number; ids: string[] }>('api/contacts/import', body),
+  getMealKits: () => get<MealKitDetail[]>('api/meal-kits'),
+  addReadyItem: (input: ReadyInput) => post<MealKitDetail>('api/meal-kits', input),
+  updateReadyItem: (id: string, input: Partial<Pick<ReadyInput, 'kind' | 'title' | 'quantity' | 'cookBy'>>) => patch<{ ok: boolean }>('api/meal-kits/' + encodeURIComponent(id), input),
+  getMealPrep: (date: string) => get<Meal[]>('api/meals/prep?date=' + encodeURIComponent(date)),
+  finishMealPrep: (date: string, mealIds: string[]) => post<{ ok: boolean }>('api/meals/prep', { date, mealIds }),
+  markMealKitDone: (id: string, count?: number) => post<{ ok: boolean }>('api/meal-kits/' + encodeURIComponent(id) + '/done', { count }),
+  deleteMealKit: (id: string) => del('api/meal-kits/' + encodeURIComponent(id)),
   getRecipes: (archived = false) => get<Recipe[]>(`api/recipes?archived=${archived}`),
+  getRecipeTags: () => get<RecipeTag[]>(recipeTagsPath),
+  createRecipeTag: (name: string) => post<RecipeTag>(recipeTagsPath, { name }),
+  renameRecipeTag: (id: string, name: string) => patch<RecipeTag>(`${recipeTagsPath}/${encodeURIComponent(id)}`, { name }),
+  deleteRecipeTag: (id: string) => del(`${recipeTagsPath}/${encodeURIComponent(id)}`),
   createRecipe: (body: RecipeInput) => post<Recipe>('api/recipes', body),
   getRecipe: (id: string) => get<Recipe>(`api/recipes/${encodeURIComponent(id)}`),
   // Read a recipe page (or pasted text) into a preview; nothing is saved until importRecipe.
@@ -433,6 +453,40 @@ export const api = {
   approveSchoolLog: (id: string, all = false) => post<{ ok: boolean }>('api/school/logs/' + U(id) + '/approve' + (all ? '?all=1' : '')),
   deleteSchoolLog: (id: string, all = false) => del<{ ok: boolean }>('api/school/logs/' + U(id) + (all ? '?all=1' : '')),
   getSchoolSummary: (from: string, to: string) => get<SchoolSummary>('api/school/summary' + qs({ from, to })),
+  // Trips (routes/trips.ts) and away days (routes/away.ts). Never kept offline (not CACHEABLE): a
+  // trip can carry booking details for this device, and those stay off IndexedDB and the outbox.
+  // Every change answers with the whole trip, read again for this device, and needs its revision.
+  /** includeArchived: put-away and not-this-time trips too (the Trips tab's Put away list); the Board leaves them out. */
+  getTrips: (includeArchived = false) => get<TripSummary[]>('api/trips' + (includeArchived ? '?archived=1' : '')),
+  getTrip: (id: string) => get<Trip>('api/trips/' + U(id)),
+  getTripLinks: () => get<TripLinkRef[]>('api/trips/links'),
+  createTrip: (body: TripInput & { title: string }) => post<Trip>('api/trips', body),
+  updateTrip: (id: string, body: TripInput & { revision: number }) => patch<Trip>('api/trips/' + U(id), body),
+  deleteTrip: (id: string, revision: number) => del<{ ok: boolean }>('api/trips/' + U(id) + qs({ revision: String(revision) })),
+  markTrip: (id: string, memberId: string, kind: 'interested' | 'really' | null) => put<Trip>('api/trips/' + U(id) + '/marks', { memberId, kind }),
+  markTripItem: (id: string, itemId: string, memberId: string, kind: 'interested' | 'really' | null) => put<Trip>('api/trips/' + U(id) + '/items/' + U(itemId) + '/marks', { memberId, kind }),
+  addTripPart: (id: string, part: TripPart, revision: number, body: StopInput | StayGroupInput | StayOptionInput | LegInput | ActivityInput | LinkInput | CareInput) =>
+    post<Trip>('api/trips/' + U(id) + '/' + part, { ...body, revision }),
+  updateTripPart: (id: string, part: TripPart, childId: string, revision: number, body: StopInput | StayGroupInput | StayOptionInput | LegInput | ActivityInput | CareInput) =>
+    patch<Trip>('api/trips/' + U(id) + '/' + part + '/' + U(childId), { ...body, revision }),
+  deleteTripPart: (id: string, part: TripPart, childId: string, revision: number) =>
+    del<Trip>('api/trips/' + U(id) + '/' + part + '/' + U(childId) + qs({ revision: String(revision) })),
+  previewStayLink: (url: string) => post<LinkPreview>('api/trips/link-preview', { url }),
+  startStayVote: (id: string, groupId: string, revision: number, restart = false) => post<Trip>('api/trips/' + U(id) + '/stay-groups/' + U(groupId) + '/vote', { revision, ...(restart && { restart }) }),
+  chooseStay: (id: string, groupId: string, revision: number, optionId: string | null) => post<Trip>('api/trips/' + U(id) + '/stay-groups/' + U(groupId) + '/choose', { revision, optionId }),
+  /** Ends a stay vote without picking: choosing is its own step for a grown-up. */
+  endStayVote: (pollId: string) => post<Poll>('api/polls/' + U(pollId) + '/close', {}),
+  publishTrip: (id: string, revision: number, body: CalendarPublish) => post<Trip>('api/trips/' + U(id) + '/calendar', { ...body, revision }),
+  previewTripDates: (id: string, startDate: string | null, endDate: string | null) => post<DateChangePreview>('api/trips/' + U(id) + '/date-change/preview', { startDate, endDate }),
+  /** A saved place to stay's picture as an <img src>: the server fetches the option's own saved
+   * imageUrl (like a recipe's photo) and the browser keeps it a week. Never the remote URL. */
+  stayImageUrl: (optionId: string) => MOCK ? null : mediaUrl('api/trips/stays/' + U(optionId) + '/image') || null,
+  getAway: (from?: string, to?: string) => get<AwayPeriod[]>('api/away' + qs({ from, to })),
+  getAwayPeriod: (id: string) => get<AwayPeriod>('api/away/' + U(id)),
+  previewAway: (draft: AwayInput & { id?: string }) => post<AwayReview>('api/away/preview', draft),
+  createAway: (draft: AwayInput & { token: string }) => post<AwayPeriod>('api/away', draft),
+  updateAway: (id: string, draft: AwayInput & { token: string; revision: number }) => patch<AwayPeriod>('api/away/' + U(id), draft),
+  deleteAway: (id: string, revision: number) => del<{ ok: boolean }>('api/away/' + U(id) + qs({ revision: String(revision) })),
   // Home upkeep (routes/upkeep.ts). A wall or kid's device gets its own jobs and no costs or files.
   getUpkeepJobs: (status?: string) => get<UpkeepJob[]>('api/upkeep/jobs' + qs({ status })),
   getArchivedUpkeepJobs: () => get<UpkeepJob[]>('api/upkeep/jobs?archived=true'),
@@ -507,7 +561,7 @@ export const api = {
   checkAdminKey: (): Promise<Me> => MOCK ? Promise.resolve({ scope: 'admin', keyName: 'mock', kind: 'api' }) : get<Me>('api/me', true),
   // Strict check (no fail-open) against whatever key is currently stored — used by the QR-pairing
   // "confirm" screen and Settings (which must fail closed to the display view, not assume admin).
-  meStrict: (): Promise<Me> => MOCK ? Promise.resolve(mock.demoKid() ? { scope: 'display', keyName: 'Kid’s tablet', kind: 'api', locked: mock.demoKidLocked(), owner: mock.demoKid() } : { scope: 'admin', keyName: 'mock', kind: 'api', locked: false, owner: mock.myOwner() }) : get<Me>('api/me'),
+  meStrict: (): Promise<Me> => MOCK ? Promise.resolve(mock.demoWall() ? { scope: 'display', keyName: 'mock', kind: 'api', locked: false, owner: 'shared' } : mock.demoKid() ? { scope: 'display', keyName: 'Kid’s tablet', kind: 'api', locked: mock.demoKidLocked(), owner: mock.demoKid() } : { scope: 'admin', keyName: 'mock', kind: 'api', locked: false, owner: mock.myOwner() }) : get<Me>('api/me'),
 
   /** The family a key signs in to, before it's stored (a sign-in link asks first, App.tsx
    * KeyLinkGate): its name; null when this server refuses the key (a setup code, or a key that
@@ -553,12 +607,17 @@ export const api = {
    * like photos; '' until it's known. The demo's are plain URLs. */
   pictureUrl: (path: string) => MOCK ? path : mediaUrl(path.replace(/^\//, '')),
 
+  claimBirthdayWelcome: (id: string) => MOCK ? mock.claimBirthdayWelcome(id) : post<{ show: boolean; date: string; message: string | null }>('api/members/' + encodeURIComponent(id) + '/birthday-welcome'),
+  /** The server and key requests go out with now. In memory only: birthdayWelcome.ts keeps a one-way hash of it. */
+  signInIdentity: () => MOCK ? 'demo' : `${apiUrl('api/')}\n${getKey() ?? ''}`,
+  dismissBirthdayWelcome: (id: string, date: string) => MOCK ? mock.dismissBirthdayWelcome(id, date) : post<{ ok: true }>('api/members/' + encodeURIComponent(id) + '/birthday-welcome/dismiss', { date }),
+
   getSnapshot: (memberId: string, range: 'day' | 'week') =>
     MOCK ? Promise.all([mock.getSnapshot(memberId, range), import('./mock-meals.ts')]).then(([s, { mockMeals }]) =>
       ({ ...s, meals: mockMeals(s.from, s.to), tomorrow: s.tomorrow && { ...s.tomorrow, meals: mockMeals(s.tomorrow.date, s.tomorrow.date) } }))
     : get<Snapshot>(`api/snapshot?member=${encodeURIComponent(memberId)}&range=${range}`),
   // Server-side lookup (Open-Meteo): the browser never talks to the geocoder itself.
-  getBoard: (days = 7) => MOCK ? Promise.all([mock.getBoard(days), import('./mock-meals.ts')]).then(([b, { mockMeals }]) => ({ ...b, meals: mockMeals(b.today, b.to) })) : get<Board>(`api/board?days=${days}`),
+  getBoard: (days = 7) => MOCK ? Promise.all([mock.getBoard(days), import('./mock-meals.ts'), mock.getSettings()]).then(async ([b, { mockMeals, mockMealKits }, settings]) => ({ ...b, mealKitCount: settings.features.meals ? (await mockMealKits()).reduce((n, k) => n + k.left, 0) : 0, meals: settings.features.meals ? mockMeals(b.today, b.to) : [] })) : get<Board>(`api/board?days=${days}`),
   // `query`: a display's own sources and categories (tidbitQuery); none = the family's.
   getTidbits: (query?: string) => MOCK ? mock.getTidbits() : get<OnlineTidbits>(query ? `api/tidbits?${query}` : 'api/tidbits'),
 
@@ -726,6 +785,15 @@ export const api = {
   // Daily check-in: once per household day; a second call awards nothing.
   checkIn: (memberId: string) =>
     MOCK ? mock.checkIn(memberId) : post<{ date: string; points: number; awarded: number; balance: number }>(`api/members/${encodeURIComponent(memberId)}/check-in`),
+  // Holiday countdown: parents set it up; kids open today's day and any they missed.
+  getCountdown: () => MOCK ? mock.getCountdown() : req<Countdown>('api/countdown'),
+  askCountdown: (memberId: string) => MOCK ? mock.askCountdown(memberId) : post<{ lock: CountdownLock | null }>(`api/members/${encodeURIComponent(memberId)}/countdown/ask`),
+  approveCountdown: (memberId: string) => MOCK ? mock.approveCountdown(memberId) : post<{ ok: boolean }>(`api/members/${encodeURIComponent(memberId)}/countdown/approve`),
+  saveCountdown: (input: { title: string; start: string | null; days: CountdownDayInput[]; styles: WrapStyle[]; styleOrder: StyleOrder; gate: CountdownGate }) => MOCK ? mock.saveCountdown(input) : put<Countdown>('api/countdown', input),
+  getHolidayShop: () => MOCK ? mock.getHolidayShop() : req<HolidayShop>('api/countdown/shop'),
+  getCountdownWaiting: (memberId: string) => MOCK ? mock.getCountdownWaiting(memberId) : req<CountdownWaiting>(`api/members/${encodeURIComponent(memberId)}/countdown`),
+  openCountdownDay: (memberId: string, day: number) => MOCK ? mock.openCountdownDay(memberId, day) : post<CountdownOpened>(`api/members/${encodeURIComponent(memberId)}/countdown/${day}/open`),
+  countdownImageUrl: (day: number, imageUrl?: string | null) => MOCK ? imageUrl ?? null : mediaUrl(`api/countdown/${day}/image`) || null,
   getStickerPacks: (memberId: string) => MOCK ? mock.getStickerPacks(memberId) : get<StickerPack[]>(`api/stickers/packs?memberId=${encodeURIComponent(memberId)}`),
   buyStickerPack: (packId: string, memberId: string) =>
     MOCK ? mock.buyStickerPack(packId, memberId) : post<{ pack: StickerPack; balance: number }>(`api/stickers/packs/${packId}/buy`, { memberId }),

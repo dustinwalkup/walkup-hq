@@ -72,6 +72,7 @@ export interface Settings {
   nightLook: NightLook // what wall screens show during night hours unless a screen picks its own (saverSources.ts)
   boardPresets: BoardPreset[] // Board layouts a parent saved for the family (boardLayout.ts)
   features: Features // Settings → Features: what the family uses; off = hidden on every screen
+  mealKitDays?: number
   mealTimes: Record<'breakfast' | 'lunch' | 'dinner' | 'snack', string> // HH:MM each meal usually is; a meal without its own time uses it on the calendar
   aiHealthAccess: boolean // false (default): MCP and connected apps can't see or change the Health tracker
   medications: boolean // Medication reminders (off by default; only on with the Health tracker); off hides them everywhere, data kept
@@ -113,6 +114,7 @@ export interface Features {
   outings: boolean // Outings: the tab, the Board's Outings button and its reminders (their routes answer 404 while off)
   upkeep: boolean // Home upkeep: the tab, its jobs in Due soon, its reminders, chores and supplies (on unless turned off; its routes answer 404 while off)
   school: boolean // School: the tab and its routes (off until a family turns it on; its routes answer 404 while off)
+  trips: boolean // Trips: the tab, its Board line and trip polls (off until a family turns it on; its routes answer 404 while off). Away days work either way.
   checkIns: boolean // Temp check, goal checks, the energy battery, journals and Insights; check-in points need it too
 }
 
@@ -246,6 +248,7 @@ export interface Member {
   avatar: string
   picture?: string | null // their profile picture's image path (api.pictureUrl); avatar + color are the fallback and ring
   birthday: string | null // YYYY-MM-DD, or --MM-DD when the year isn't known
+  birthdayMessage?: string | null // optional birthday welcome copy, edited by grown-ups
   sort: number
   pointsToday: number
   pointsWeek: number
@@ -522,6 +525,7 @@ export interface ChoreDay extends Chore {
   dismissed?: boolean // a missed day a parent marked not done: no points, not left; ticking it clears it
   completedAt: string | null
   completedBy: string | null
+  handoff?: { fromMemberId: string; until: string } | null // someone's away and handed this to the person it's listed under, until (inclusive) that day
   checklist: { listId: string; name: string; total: number; done: number } | null
   // The linked activity and the day's play; available false = removed or turned off (a plain chore then).
   activity: { pluginId: string; name: string | null; emoji: string | null; available: boolean; needSeconds: number; doneSeconds: number } | null
@@ -589,6 +593,7 @@ export interface Reward {
   needsApproval: boolean
   limit: RewardLimit | null
   active: boolean // false = archived
+  holiday?: boolean // holiday shop: kids see it only while the holiday countdown is on
   sort: number
   createdAt: string
   used?: number // with ?memberId=: how much of the limit they've used this day/week
@@ -1136,6 +1141,7 @@ export interface OverdueChore { id: string; title: string; emoji: string | null;
 export interface TimedChore { id: string; title: string; emoji: string | null; memberId: string | null; dueTime: string | null; timerMinutes: number | null; done: boolean; pending: boolean; school?: boolean }
 
 export interface Board {
+  mealKitCount?: number
   today: string
   to: string
   generatedAt: string
@@ -1228,6 +1234,7 @@ export interface Poll {
   id: string; question: string; date: string | null; slot: 'breakfast' | 'lunch' | 'dinner' | 'snack' | null
   status: 'open' | 'closed'; winnerOptionId: string | null; mealId: string | null
   createdBy: string | null; createdAt: string; closedAt: string | null; options: PollOption[]
+  tripId?: string | null; stayGroupId?: string | null // a trip's vote on where to stay: it never picks a winner, a grown-up chooses on the trip
 }
 export interface PollInput { question: string; date?: string | null; slot?: Poll['slot']; options: { label?: string; recipeId?: string; restaurantId?: string }[] }
 

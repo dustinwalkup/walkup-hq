@@ -205,9 +205,11 @@ const PUBLIC_PATH =
 // Central allow-list of what a 'display' scoped key may do (the wall iPad). Anything not
 // listed here is denied for display keys - deny by default, not scattered checks.
 const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
+  { method: 'GET', pattern: /^\/api\/meal-kits$/ },
   { method: 'GET', pattern: /^\/api\/announcements$/ },
   { method: 'PUT', pattern: /^\/api\/push\/(native|android)$/ },
   { method: 'GET', pattern: /^\/api\/recipes(\/[^/]+)?$/ },
+  { method: 'GET', pattern: /^\/api\/recipe-tags$/ },
   { method: 'PUT', pattern: /^\/api\/recipes\/[^/]+\/(rating|favorite)$/ }, // family members rate and heart dinners (a member's own device only for them)
   { method: 'GET', pattern: /^\/api\/(recipes|meals)\/[^/]+\/source\.pdf$/ }, // the recipe card viewer
   { method: 'GET', pattern: /^\/api\/(recipes|meals)\/[^/]+\/image$/ }, // recipe photos
@@ -221,6 +223,9 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: 'DELETE', pattern: /^\/api\/meals\/[^/]+\/orders\/[^/]+$/ },
   { method: 'GET', pattern: /^\/api\/events\/[^/]+\/meal$/ }, // the order summary on the event page
   // Family polls: everyone reads and votes (routes/polls.ts keeps a member's own device to that member); starting, closing and deleting: parents.
+  { method: 'GET', pattern: /^\/api\/(?:trips(?:\/[^/]+)?|trips\/stays\/[^/]+\/image|away(?:\/[^/]+)?)$/ },
+  { method: 'PUT', pattern: /^\/api\/trips\/[^/]+(?:\/items\/[^/]+)?\/marks$/ },
+  { method: 'POST', pattern: /^\/api\/trips\/[^/]+\/items$/ },
   { method: 'GET', pattern: /^\/api\/polls(\/[^/]+)?$/ },
   { method: 'PUT', pattern: /^\/api\/polls\/[^/]+\/vote$/ },
   // Outings: everyone reads and marks interest (routes/outings.ts keeps a member's own device to that
@@ -276,7 +281,13 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: 'PUT', pattern: /^\/api\/members\/[^/]+\/language$/ }, // and its own language (routes/members.ts); the family's is for parent devices
   { method: 'PUT', pattern: /^\/api\/members\/[^/]+\/picture$/ }, // and its own profile picture (routes/photos.ts)
   { method: 'DELETE', pattern: /^\/api\/members\/[^/]+\/picture$/ },
+  { method: 'POST', pattern: /^\/api\/members\/[^/]+\/birthday-welcome(\/dismiss)?$/ }, // once per birthday: the person's own device or a shared screen (routes/birthday-welcome.ts)
   { method: 'POST', pattern: /^\/api\/members\/[^/]+\/check-in$/ },
+  { method: 'GET', pattern: /^\/api\/members\/[^/]+\/countdown$/ }, // holiday countdown: kids open days on walls and their own devices (routes/countdown.ts)
+  { method: 'POST', pattern: /^\/api\/members\/[^/]+\/countdown\/\d+\/open$/ },
+  { method: 'GET', pattern: /^\/api\/countdown\/\d+\/image$/ },
+  { method: 'GET', pattern: /^\/api\/countdown\/shop$/ }, // the holiday shop's name and whether it's open
+  { method: 'POST', pattern: /^\/api\/members\/[^/]+\/countdown\/ask$/ }, // asking a grown-up to open today's present (a kid's own device only for them); the OK is for parent devices
   // Temp check: answered on the wall like a chore; routes/temp-check.ts keeps the answers off shared screens.
   { method: 'GET', pattern: /^\/api\/members\/[^/]+\/temp-check$/ },
   { method: 'PUT', pattern: /^\/api\/members\/[^/]+\/temp-check$/ }, // daily check-in, like ticking a chore (a member's own device only for them)
@@ -469,7 +480,7 @@ function isDisplayAllowed(method: string, path: string): boolean {
 // which opens nothing but them. A full key is never taken from a URL (it would land in browser
 // history and access logs): everything else, the photo zip included, takes the Bearer header (the
 // zip also a one-time ?ticket=, photoExportTicket).
-const MEDIA_PATH = /^\/api\/photos\/[^/]+\/image$|^\/api\/(recipes|meals)\/[^/]+\/image$|^\/api\/recipes\/[^/]+\/steps\/\d+\/image$|^\/api\/trackers\/[^/]+\/cover$|^\/api\/library\/[^/]+\/cover$|^\/api\/books\/covers\/[^/]+$|^\/api\/upkeep\/files\/[^/]+$/;
+const MEDIA_PATH = /^\/api\/trips\/stays\/[^/]+\/image$|^\/api\/photos\/[^/]+\/image$|^\/api\/(recipes|meals)\/[^/]+\/image$|^\/api\/recipes\/[^/]+\/steps\/\d+\/image$|^\/api\/trackers\/[^/]+\/cover$|^\/api\/library\/[^/]+\/cover$|^\/api\/books\/covers\/[^/]+$|^\/api\/upkeep\/files\/[^/]+$|^\/api\/countdown\/\d+\/image$/;
 // Shared by requireAuth and GET /api/me: resolves the Bearer key (or a media token as ?key= on
 // GET MEDIA_PATH) to its scope. Returns null if the key is missing/unknown.
 export async function resolveKey(c: Context<{ Bindings: Env }>): Promise<ResolvedKey | null> {

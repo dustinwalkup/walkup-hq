@@ -1,4 +1,6 @@
 import { useContext, useState } from 'react'
+import { Switch } from './a11y.tsx'
+import { Choose } from './PickField.tsx'
 import { AppContext, useApp } from './AppContext.tsx'
 import { api, ApiError } from './api.ts'
 import type { Member } from './types.ts'
@@ -47,11 +49,12 @@ export function DeviceKindSelect({ value, onChange, members, id, label, legacy }
   const ctx = useContext(AppContext)
   const list = members ?? ctx?.members ?? []
   return (
-    <select className="settings-select" id={id} aria-label={label} value={value} onChange={e => onChange(e.target.value)}>
-      {legacy && <option value="" disabled>{t('Pick one')}</option>}
-      <option value="wall">👪 {t('Everyone (shared screen)')}</option>
-      {list.map(m => <option key={m.id} value={`${m.grownUp ? 'grownup' : 'kid'}:${m.id}`}>{m.avatar} {m.name}</option>)}
-    </select>
+    <Choose hideLabel label={label ?? t('Who uses this device?')} id={id} value={value} onChange={next => onChange(next)} sheet
+      options={[
+        ...(legacy ? [{ value: '', label: t('Pick one'), disabled: true }] : []),
+        { value: 'wall', label: `👪 ${t('Everyone (shared screen)')}` },
+        ...list.map(m => ({ value: `${m.grownUp ? 'grownup' : 'kid'}:${m.id}`, label: `${m.avatar} ${m.name}` })),
+      ]} />
   )
 }
 
@@ -69,10 +72,7 @@ export function SeesFamilySwitch({ member, onSaved, onError }: { member: Member;
   }
   return (
     <>
-      <div className="toggle-row">
-        <label id={id}>{t("Show the whole family on {name}'s devices", { name: member.name })}</label>
-        <button className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-labelledby={id} disabled={busy} onClick={flip}><span className="knob" /></button>
-      </div>
+      <Switch checked={on} onChange={flip} label={t("Show the whole family on {name}'s devices", { name: member.name })} id={id} disabled={busy} />
       <p className="settings-row-sub">{t("This changes all of {name}'s devices, not just this one.", { name: member.name })}</p>
     </>
   )

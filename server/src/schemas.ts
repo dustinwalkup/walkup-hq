@@ -163,8 +163,12 @@ export const FEELINGS = ['great', 'good', 'fine', 'ok', 'bad', 'awful', 'tired',
 
 // The languages the app comes in (web/src/i18n.ts LANGUAGES). The family picks one (settings
 // 'language'); a member may pick their own, used on their own devices and in activities.
-export const LANGUAGES = ['en', 'de'] as const;
-export const LanguageSchema = z.enum(LANGUAGES).openapi({ description: "A display language: 'en' (English) or 'de' (Deutsch)" });
+export const LANGUAGES = ['en', 'de', 'fr', 'es'] as const;
+export const LanguageSchema = z.enum(LANGUAGES).openapi({ description: "A display language: 'en' (English), 'de' (Deutsch), 'fr' (Français), or 'es' (Español)" });
+
+/** Up to 200 characters after trimming, counted as the Settings field counts them (UTF-16 units, so an
+ * emoji like 🎉 counts as 2), the same for REST, MCP and imports. zod's max() counts code points. */
+export const BirthdayMessageSchema = z.string().trim().refine((s) => s.length <= 200, 'Birthday messages can be up to 200 characters.');
 
 export const MemberSchema = z
   .object({
@@ -174,6 +178,7 @@ export const MemberSchema = z
     avatar: z.string().nullable(),
     picture: z.string().nullable().openapi({ description: "Their profile picture's image url (GET it like a photo), or null. The avatar and color stay as the fallback and ring. Set with PUT /api/members/{id}/picture." }),
     birthday: z.string().nullable(), // YYYY-MM-DD, or --MM-DD when the year isn't known
+    birthdayMessage: BirthdayMessageSchema.nullable().default(null).openapi({ description: "Optional birthday welcome message. Empty or null uses the default greeting. Changed with full-access member writes." }),
     sort: z.number(),
     pointsToday: z.number(),
     pointsWeek: z.number(),
@@ -201,6 +206,7 @@ export const MemberInputSchema = z
     color: z.string().min(1),
     avatar: AvatarSchema.nullable().optional(),
     birthday: BirthdaySchema.nullable().optional(),
+    birthdayMessage: BirthdayMessageSchema.nullable().optional(),
     sort: z.number().optional(),
     grownUp: z.boolean().optional().openapi({ description: 'Default false. true also turns needsApproval off.' }),
     needsApproval: z.boolean().optional().openapi({ description: 'Ignored for a grown-up (stays false).' }),
@@ -314,6 +320,7 @@ export const FeaturesSchema = z
     inbox: z.boolean().default(true), // The quick-capture inbox (parents): /api/inbox and its routes answer 404 while off
     polls: z.boolean().default(true), // Family polls: /api/polls and its routes answer 404 while off, no poll notifications
     outings: z.boolean().default(true), // Outings: /api/outings and its routes answer 404 while off, no outing reminders
+    trips: z.boolean().default(false), // Trips starts off; standalone and already-active away days remain available independently
     upkeep: z.boolean().default(true), // Home upkeep: /api/upkeep and its routes answer 404 while off, no upkeep notes, chores or supplies
     school: z.boolean().default(false), // School: /api/school and its routes answer 404 while off. The one switch that starts off: most families don't need it
     checkIns: z.boolean().default(true), // Temp check, goal checks, the energy battery, journals, Insights: no check-in, goal or battery notifications and no check-in points while off
@@ -387,6 +394,7 @@ export const SettingsSchema = z
     features: FeaturesSchema,
     defaultGroceryStore: z.string().nullable().openapi({ description: 'The store Shop starts at on Groceries lists (no store step), listed first in their store pickers. null: none (Shop asks).' }),
     defaultShoppingStore: z.string().nullable().openapi({ description: 'The same for Shopping lists (hardware store, department store...).' }),
+    mealKitDays: z.number().int().min(1).max(14).default(7),
     mealTimes: MealTimesSchema, // when each meal slot usually is; a meal without its own time uses it for its calendar event
     aiHealthAccess: z.boolean(), // false (default): MCP and connected apps' OAuth tokens never see or change the Health tracker
     medications: z.boolean().openapi({ description: 'Medication reminders (off by default). Off: the medication routes answer 404; the data is kept.' }),
@@ -450,11 +458,12 @@ export const SettingsPatchSchema = z
       .max(MAX_BOARD_PRESETS)
       .refine((l) => new Set(l.map((x) => x.id)).size === l.length, 'preset ids must be unique')
       .optional(), // the whole list
-    // admin keys only (a display key gets 403). School has no default here: a client from before it
-    // leaves it out, and the saved switch stays (settings.ts settingsWrites merges over what's saved).
-    features: FeaturesSchema.extend({ school: z.boolean().optional() }).optional(),
+    // admin keys only (a display key gets 403). School and Trips have no default here: a client from
+    // before them leaves them out, and the saved switch stays (settings.ts settingsWrites merges over what's saved).
+    features: FeaturesSchema.extend({ school: z.boolean().optional(), trips: z.boolean().optional() }).optional(),
     defaultGroceryStore: z.string().trim().max(60).nullable().optional(), // null clears it
     defaultShoppingStore: z.string().trim().max(60).nullable().optional(),
+    mealKitDays: z.number().int().min(1).max(14).optional(),
     mealTimes: MealTimesSchema.optional(),
     aiHealthAccess: z.boolean().optional(), // the family's own devices only: a connected app gets 403
     medications: z.boolean().optional(), // likewise
@@ -688,6 +697,7 @@ export const ActivityProgressSchema = z.object({
 export const ChoreDateCountSchema = z.object({ date: z.string(), memberId: z.string().nullable(), total: z.number().int(), remaining: z.number().int(), pending: z.number().int(), dismissed: z.number().int().openapi({ description: 'Missed and marked not done by a parent: part of total, not of remaining.' }) }).openapi('ChoreDateCount');
 
 export const ChoreDaySchema = ChoreSchema.extend({
+  handoff: z.object({fromMemberId:z.string(),until:z.string()}).nullable().optional().openapi({description:'Temporary dated duty; the underlying chore assignee stays unchanged.'}),
   goalProgress: ChoreGoalProgressSchema.nullable().optional(),
   completed: z.boolean().openapi({ description: "Done and counted (a completion waiting for a parent's OK is pending instead)." }),
   pending: z.boolean().openapi({ description: "Ticked from a wall screen or kid's device, waiting for a parent's OK: no points yet." }),
@@ -1427,6 +1437,7 @@ export const RewardSchema = z
     needsApproval: z.boolean().openapi({ description: "Redeeming waits for a parent's OK (points are held meanwhile). A parent's own device is approved at once." }),
     limit: RewardLimitSchema,
     active: z.boolean().openapi({ description: 'false = archived: hidden from kids, kept for history.' }),
+    holiday: z.boolean().openapi({ description: 'Holiday shop: shown to kids (and redeemable) only while the holiday countdown is on, in its own section.' }),
     sort: z.number(),
     createdAt: z.string(),
     used: z.number().optional().openapi({ description: "With ?memberId=: how many of this reward's limit they've used this day/week (not declined)." }),
@@ -1442,6 +1453,7 @@ export const RewardInputSchema = z
     needsApproval: z.boolean().optional(),
     limit: RewardLimitSchema.optional(),
     active: z.boolean().optional(),
+    holiday: z.boolean().optional(),
     sort: z.number().optional(),
   })
   .openapi('RewardInput');
@@ -1634,6 +1646,7 @@ export const SnapshotSchema = z
 
 export const BoardSchema = z
   .object({
+    mealKitCount: z.number().int().nonnegative().optional(),
     today: z.string(), // YYYY-MM-DD, household tz
     to: z.string(), // last day, inclusive
     generatedAt: z.string(),

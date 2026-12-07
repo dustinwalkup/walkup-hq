@@ -1,3 +1,4 @@
+import { Confetti } from './Confetti.tsx'
 import { SchoolworkBadge } from './SchoolworkBadge.tsx'
 import { choreCategory, schoolKindLabel, schoolworkGroups } from './schoolwork.ts'
 import { openRoutine } from './pageNavigation.ts'
@@ -8,7 +9,7 @@ import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from '
 import { useHashParam } from './hashQuery.ts'
 import { addDays, isSameDay } from 'date-fns'
 import { GivePoints } from './GivePoints.tsx'
-import { useIsPhone } from './useIsPhone.ts'
+import { SHORT_LANDSCAPE, useIsPhone, useMediaQuery } from './useIsPhone.ts'
 import { useApp } from './AppContext.tsx'
 import { actingMember } from './actingAs.ts'
 import { api, ApiError } from './api.ts'
@@ -16,13 +17,13 @@ import type { Chore, ChoreDay, ChoreDateCount, ChoreSuggestion, LeaderboardEntry
 import { MEMBER_EMOJI, rewardsOn } from './types.ts'
 import { dateKey, todayKeyInTz } from './date.ts'
 import Sheet from './Sheet.tsx'
-import PickField from './PickField.tsx'
+import PickField, { Choose } from './PickField.tsx'
 import { AnyEmojiField } from './AnyEmojiField.tsx'
 import { isSingleEmoji } from './emoji.ts'
-import { CheckIcon, EditIcon, PlusIcon } from './icons.tsx'
+import { CheckIcon, ChevronRight, EditIcon, PlusIcon } from './icons.tsx'
 import { ActivityRing } from './ActivityRing.tsx'
 import { IDLE_RESET_EVENT } from './App.tsx'
-import { announce } from './a11y.tsx'
+import { Switch, announce } from './a11y.tsx'
 import { useDialog } from './dialog.tsx'
 import { ChoreLibrarySheet, type RepeatDraft } from './ChoreLibrary.tsx'
 import GetStuffDone from './GetStuffDone.tsx'
@@ -37,6 +38,8 @@ import { durationLabel } from './timers.ts'
 import { PointsStepper, SuggestChoreSheet, SuggestionAnswerSheet, SuggestionCards } from './ChoreSuggest.tsx'
 import { NOT_NOW, suggestionDetails } from './choreSuggest.ts'
 import { shareText } from './rewardSplit.ts'
+import { awayUntil, choreAwayNotice, groupChoreAway } from './away.ts'
+import type { AwayPeriod } from './trip-types.ts'
 import { choreOrder, earnedText, isLate, pointsEarned, pointsGivenOut, waitsForOk } from './choreDay.ts'
 import { latestOnly } from './latest.ts'
 import { onDayChange, rollToToday } from './minuteTick.ts'
@@ -49,7 +52,6 @@ function updatedGoalProgress(progress: GoalProgress, doneDelta: number, pendingD
   return { ...progress, done, pending, full: done + pending >= progress.target }
 }
 
-const CONFETTI_COLORS = ['#FF9E7A', '#FFD166', '#7ED9A6', '#7AB8FF', '#B39DFF', '#FF8FA3']
 
 const LB_PERIOD_STORAGE = 'kinwall.leaderboardPeriod'
 const LB_PERIODS: LeaderboardPeriod[] = ['today', 'week', 'month']
@@ -68,10 +70,14 @@ const LB_PERIOD_LABEL: Record<LeaderboardPeriod, string> = { today: msg('Today')
 
 /** The pills, led by the period they count (Today / This week / This month). The period only
  * changes the leaderboard, so it lives here rather than above the chores. */
-function Leaderboard() {
+function Leaderboard({ away }: { away: Set<string> }) {
   const [period, setPeriod] = useState<LeaderboardPeriod>(loadLbPeriod)
   useEffect(() => { saveLbPeriod(period) }, [period])
-  const { refreshTick, members } = useApp()
+  const { refreshTick, members, parentDevice, settings } = useApp()
+  const phone = useIsPhone(), landscape = useMediaQuery(SHORT_LANDSCAPE)
+  const personActions = parentDevice && (phone || landscape)
+  const [person, setPerson] = useState<LeaderboardEntry | null>(null)
+  const Pill = personActions ? 'button' : 'a'
   // Spendable balance (all-time earned minus what's been spent) next to the period's earned points.
   const spendable = (id: string) => members.find(m => m.id === id)?.balance ?? null
   const [board, setBoard] = useState<LeaderboardEntry[]>([])
@@ -96,13 +102,12 @@ function Leaderboard() {
 
   return (
     <div className="leaderboard-strip">
-      <select className="settings-select lb-period" aria-label={t('Leaderboard period')} value={period} onChange={e => setPeriod(e.target.value as LeaderboardPeriod)}>
-        {LB_PERIODS.map(p => <option key={p} value={p}>{tm(LB_PERIOD_LABEL[p])}</option>)}
-      </select>
+      <Choose hideLabel label={t('Leaderboard period')} className="lb-period" value={period} onChange={next => setPeriod(next as LeaderboardPeriod)}
+        options={LB_PERIODS.map(p => ({ value: p, label: tm(LB_PERIOD_LABEL[p]) }))} />
       <div className="leaderboard-pills" role="list" aria-label={t('Leaderboard')}>
         {board.map(e => (
           <div key={e.memberId} role="listitem" className="leaderboard-item">
-          <a className="leaderboard-pill" href={`#/profile/${e.memberId}`}
+          <Pill className="leaderboard-pill" {...(personActions ? { type: 'button' as const, onClick: () => setPerson(e) } : { href: `#/profile/${e.memberId}` })}
             aria-label={[e.points > 0 ? tn(e.points, '{name}, rank {rank}, {n} point', '{name}, rank {rank}, {n} points', { name: e.name, rank: e.rank }) : t('{name}, no points yet', { name: e.name }), e.rank === 1 && e.points > 0 && t('leader'), e.streak >= 2 && t('{n} day streak', { n: e.streak }), spendable(e.memberId) !== null && t('{n} to spend', { n: spendable(e.memberId) ?? 0 })].filter(Boolean).join(', ')}>
             <div className="lb-rank">{e.points > 0 && `#${e.rank}`}</div>{/* no rank until they have points, not everyone "#1" at 0 */}
             <Face
@@ -115,36 +120,24 @@ function Leaderboard() {
                 <span className="lb-name">{e.name}</span>
                 {e.rank === 1 && e.points > 0 && <span className="lb-crown" aria-label={t('Leader')}>👑</span>}
                 {e.streak >= 2 && <span className="lb-streak" aria-label={t('{n} day streak', { n: e.streak })}>🔥{e.streak}</span>}
+                {away.has(e.memberId) && <span className="lb-away" aria-label={t('Away today')}><span aria-hidden="true">✈️</span><span className="lb-away-word" aria-hidden="true"> {t('Away')}</span></span>}
               </div>
               <div className="lb-bar-track"><div className="lb-bar-fill" style={{ width: `${(e.points / maxPoints) * 100}%`, background: e.color }} /></div>
               {spendable(e.memberId) !== null && <div className="lb-spend" aria-hidden="true">{t('{n} to spend', { n: spendable(e.memberId) ?? 0 })}</div>}
             </div>
             <div className="lb-points">{t('{n} pts', { n: e.points })}</div>
-          </a>
+          </Pill>
           </div>
         ))}
       </div>
+      {person && <Sheet title={person.name} onClose={() => setPerson(null)}>
+        <div className="sheet-links">
+          <a className="sheet-link" href={`#/profile/${person.memberId}`}><span className="pick-lead" aria-hidden="true">👤</span><span>{t('Profile')}</span><ChevronRight /></a>
+          <GivePoints memberId={person.memberId} className="sheet-link" label={t('Give points')}><span className="pick-lead" aria-hidden="true">⭐</span><span>{t('Give points')}</span><ChevronRight /></GivePoints>
+          {rewardsOn(settings) && <a className="sheet-link" href={`#/rewards/${person.memberId}`}><span className="pick-lead" aria-hidden="true">🎁</span><span>{t('Rewards')}</span><ChevronRight /></a>}
+        </div>
+      </Sheet>}
     </div>
-  )
-}
-
-export function Confetti() {
-  const pieces = useMemo(() => Array.from({ length: 14 }, () => ({
-    dx: (Math.random() - 0.5) * 160,
-    dy: (Math.random() - 0.8) * 140,
-    rot: Math.random() * 360,
-    color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
-    delay: Math.random() * 60,
-  })), [])
-  return (
-    <>
-      {pieces.map((p, i) => (
-        <span key={i} className="confetti-piece" style={{
-          ['--dx' as string]: `${p.dx}px`, ['--dy' as string]: `${p.dy}px`, ['--rot' as string]: `${p.rot}deg`,
-          background: p.color, animationDelay: `${p.delay}ms`,
-        }} />
-      ))}
-    </>
   )
 }
 
@@ -179,6 +172,8 @@ function ChoreCard({ chore, editing, late, onToggle, onEdit, onNotDone }: { chor
   const goalText = goalProgress && chore.repeatGoal ? goalProgressLabel(chore.repeatGoal, goalProgress.done) : ''
   // "Just one of them": who can do it ("Maya or Leo"), until one of them has.
   const oneOf = !chore.completed && chore.eligibleMemberIds ? new Intl.ListFormat(intlLocale(), { type: 'disjunction' }).format(members.filter(m => chore.eligibleMemberIds!.includes(m.id)).map(m => m.name)) : ''
+  // A temporary handoff while its person is away (Away days): "From Maya until Tue".
+  const handoff = chore.handoff ? t('From {name} until {day}', { name: members.find(m => m.id === chore.handoff!.fromMemberId)?.name ?? t('someone'), day: formatDate(new Date(`${chore.handoff.until}T12:00:00`), DAY) }) : ''
   const notYet = !ticked && chore.rejection ? (chore.rejection.note ? t('Not yet: {note}', { note: chore.rejection.note }) : t('Not yet')) : ''
   const notDone = !ticked && chore.dismissed ? t('Marked not done') : '' // heard, not shown: the Undo not done link says it
   const cl = chore.checklist
@@ -212,7 +207,7 @@ function ChoreCard({ chore, editing, late, onToggle, onEdit, onNotDone }: { chor
       <div className="chore-info">
         <SchoolworkBadge kind={chore.schoolKind} />
         <div className={`chore-title ${chore.completed ? 'done' : ''}`}>{chore.title}</div>
-        <div className="chore-pts">{[startsAt, by && t('Done by {name}', { name: by }), oneOf, t('{n} pts', { n: chore.points }), schedule, checklist].filter(Boolean).join(' · ')}{notDoneLink && !act && !timer && <> · {notDoneLink}</>}</div>
+        <div className="chore-pts">{[startsAt, handoff, by && t('Done by {name}', { name: by }), oneOf, t('{n} pts', { n: chore.points }), schedule, checklist].filter(Boolean).join(' · ')}{notDoneLink && <> · {notDoneLink}</>}</div>
         {goalText && <div className="chore-pts">{goalText}</div>}
         {goalBlocked && <div className="chore-waiting">{goalProgress!.done >= goalProgress!.target ? t('Goal reached') : t('Waiting for OK')}</div>}
         {goalProgress && goalProgress.pending > 0 && <div className="chore-waiting">{t('{n} waiting for OK this interval', { n: goalProgress.pending })}</div>}
@@ -242,16 +237,17 @@ function ChoreCard({ chore, editing, late, onToggle, onEdit, onNotDone }: { chor
   </div>
   if (act || timer) {
     // Two controls: play or start the timer (the card) and done (the check). Right-click still edits.
+    // The play button lies under the words (styles.css), so Not done can sit in the details line like any chore's.
     return (
       <>
         <div className={`chore-card ${chore.completed ? 'done' : ''}`} onContextMenu={editOnRightClick}>
           <button className="chore-play" aria-label={act ? [t('Play {activity} for {chore}', { activity: act.name ?? t('activity'), chore: chore.title }), actLabel, actProgress && t('{progress} played', { progress: actProgress })].filter(Boolean).join(', ') : [t('Start a {time} timer for {chore}', { time: durationLabel(timer), chore: chore.title }), startsAt && t('starts at {time}', { time: startsAt })].filter(Boolean).join(', ')}
-            onClick={() => { if (act) play(); else startChoreTimer(chore, members.find(m => m.id === player)?.name) }}>{info}</button>
+            onClick={() => { if (act) play(); else startChoreTimer(chore, members.find(m => m.id === player)?.name) }} />
+          {info}
           <button className="chore-check-btn" role="checkbox" aria-checked={pending ? 'mixed' : chore.completed}
             aria-label={[t('{title} done', { title: chore.title }), by && t('by {name}', { name: by }), tn(chore.points, '{n} point', '{n} points'), ...said].filter(Boolean).join(', ')} onClick={handleClick}>{check}</button>
           {burst && <Confetti />}
         </div>
-        {notDoneLink}
         {parentDevice && !chore.sourceId && <button className="btn btn-secondary focus-reveal" onClick={onEdit}>{t('Edit {title}', { title: chore.title })}</button>}
       </>
     )
@@ -444,7 +440,8 @@ export function ApprovalQueue({ onChanged = () => {}, only }: { onChanged?: () =
 }
 
 export default function Chores() {
-  const isPhone = useIsPhone()
+  const narrow = useIsPhone(), landscape = useMediaQuery(SHORT_LANDSCAPE)
+  const isPhone = narrow || landscape
   const { members, selectedMemberId, focusMemberId, focusShowsShared, settings, toast, reloadCore, refreshTick, parentDevice, meMemberId } = useApp()
   const dialog = useDialog()
   const [selectedDate, setSelectedDate] = useState(() => new Date())
@@ -477,6 +474,7 @@ export default function Chores() {
   const [checklistId, setChecklistId] = useHashParam('checklist')
   const checklistFor = chores.find(c => c.id === checklistId) ?? null
   const [libraryOpen, setLibraryOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
   const [repeatDraft, setRepeatDraft] = useState<RepeatDraft | null>(null) // the library's "Make it repeat", in the chore editor
   // Kids suggest chores: off a parent's device, for the person shown (else a wall asks who first).
   const [suggestFor, setSuggestFor] = useState<string | 'who' | null>(null)
@@ -500,6 +498,15 @@ export default function Chores() {
   useEffect(loadCounts, [from, to, refreshTick, settings.features.chores])
 
   const key = dateKey(selectedDate)
+  // Away days (#/away): who's away on the day shown, to say why their chores aren't there.
+  const [away, setAway] = useState<AwayPeriod[]>([])
+  useEffect(() => {
+    let canceled = false
+    api.getAway().then(x => { if (!canceled) setAway(x) }).catch(() => { /* say nothing */ })
+    return () => { canceled = true }
+  }, [refreshTick])
+  const awayGroups = groupChoreAway(away, members, key, selectedMemberId)
+  const everyoneAway = members.length > 0 && members.every(m => awayUntil(away, m.id, key))
   // Loading only while a new day's chores are on their way. A refresh of the same day (a sheet
   // saved, the rev moved) keeps what's on screen, so the columns don't collapse and jump back.
   const loading = loadedKey !== key
@@ -666,7 +673,9 @@ export default function Chores() {
   const idle = !loading ? visibleColumns.filter(m => !hasChores(m.id)) : []
   const active = visibleColumns.filter(m => !idle.includes(m))
   const columnsGridStyle = { gridTemplateColumns: `repeat(${Math.max(1, active.length)}, minmax(110px, calc(480px * var(--screen-k))))` }
-  const leaderboard = settings.leaderboardEnabled && <Leaderboard />
+  // Who's away today, marked on the leaderboard (their streak waits; Away days).
+  const awayToday = new Set(members.filter(m => awayUntil(away, m.id, today)).map(m => m.id))
+  const leaderboard = settings.leaderboardEnabled && <Leaderboard away={awayToday} />
   const rewardsShown = rewardsOn(settings)
 
   return (
@@ -674,17 +683,24 @@ export default function Chores() {
       {/* Scrolls the whole view as one, the day strip pinned (styles.css). */}
       <div className="chores-scroll">
       <div className="chores-header">
-        {/* The date and the buttons share a row (a phone: short date and short words, wrapping
-            when they don't fit). Off a phone the leaderboard takes the next row. */}
+        {/* Phones keep the date, Free time and Edit together. Off a phone the leaderboard
+            takes the next row and the other actions stay in the header. */}
         <h2 className="period-label" aria-label={formatDate(selectedDate, LONG_DAY)}>{formatDate(selectedDate, isPhone ? DAY : LONG_DAY)}</h2>
         {!isPhone && leaderboard}
         {(parentDevice || meMemberId) && <a className="btn btn-secondary chores-rewards-btn" href="#/routine" onClick={openRoutine}>{t('Free time')}</a>}
-        {parentDevice && <GivePoints memberId={selectedMemberId} className="btn btn-secondary chores-rewards-btn chores-library-btn" label={t('Give points')}><span aria-hidden="true">⭐</span> <span className="chores-rewards-label">{t('Give points')}</span><span className="chores-short-label">{t('Give')}</span></GivePoints>}
-        {parentDevice && <button type="button" className={`btn chores-rewards-btn chores-library-btn ${editing ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={editing} aria-label={t('Edit chores')} onClick={() => setEditing(e => !e)}><span aria-hidden="true">✏️</span> <span className="chores-rewards-label">{t('Edit chores')}</span><span className="chores-short-label">{t('Edit')}</span></button>}
-        {parentDevice && <button type="button" className="btn btn-secondary chores-rewards-btn chores-library-btn" onClick={() => setLibraryOpen(true)}><span aria-hidden="true">🧰</span> <span className="chores-rewards-label">{t('Library')}</span><span className="chores-short-label">{t('Library')}</span></button>}
+        {parentDevice && !isPhone && <GivePoints memberId={selectedMemberId} className="btn btn-secondary chores-rewards-btn chores-library-btn" label={t('Give points')}><span aria-hidden="true">⭐</span> <span className="chores-rewards-label">{t('Give points')}</span><span className="chores-short-label">{t('Give')}</span></GivePoints>}
+        {parentDevice && <button type="button" className={`btn chores-edit-btn chores-rewards-btn chores-library-btn ${editing ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={editing} aria-label={t('Edit chores')} onClick={() => setEditing(e => !e)}><span aria-hidden="true">✏️</span> <span className="chores-rewards-label">{t('Edit chores')}</span><span className="chores-short-label">{t('Edit')}</span></button>}
+        {parentDevice && !isPhone && <button type="button" className="btn btn-secondary chores-rewards-btn chores-library-btn" onClick={() => setLibraryOpen(true)}><span aria-hidden="true">🧰</span> <span className="chores-rewards-label">{t('Library')}</span><span className="chores-short-label">{t('Library')}</span></button>}
+        {parentDevice && !isPhone && <a className="btn btn-secondary chores-rewards-btn chores-library-btn" href="#/away"><span aria-hidden="true">✈️</span> <span className="chores-rewards-label">{t('Away days')}</span><span className="chores-short-label">{t('Away')}</span></a>}
         {canSuggest && <button type="button" className="btn btn-secondary chores-rewards-btn" onClick={() => setSuggestFor(suggester ?? 'who')}><span aria-hidden="true">💡</span> <span className="chores-rewards-label">{t('Suggest a chore')}</span><span className="chores-short-label">{t('Idea')}</span></button>}
-        {rewardsShown && <a className="btn btn-secondary chores-rewards-btn" href={selectedMemberId ? `#/rewards/${selectedMemberId}` : '#/rewards'}><span aria-hidden="true">🎁</span> <span className="chores-rewards-label">{t('Rewards')}</span><span className="chores-short-label">{t('Rewards')}</span></a>}
+        {rewardsShown && !isPhone && <a className="btn btn-secondary chores-rewards-btn" href={selectedMemberId ? `#/rewards/${selectedMemberId}` : '#/rewards'}><span aria-hidden="true">🎁</span> <span className="chores-rewards-label">{t('Rewards')}</span><span className="chores-short-label">{t('Rewards')}</span></a>}
       </div>
+      {awayGroups.length > 0 && <div className="chores-away" role="note">{awayGroups.map(group => {
+        const notice = choreAwayNotice(group)
+        return parentDevice
+          ? <a key={group.until} className="chores-away-line" href="#/away" aria-label={notice.label}>{notice.text}</a>
+          : <p key={group.until} className="chores-away-line" aria-label={notice.label}>{notice.text}</p>
+      })}</div>}
       <div className="date-strip" role="group" aria-label={t('Day')}>
         {strip.map(d => {
           const day = dateKey(d)
@@ -722,7 +738,7 @@ export default function Chores() {
       {error ? (
         <div className="state-card">{t("Couldn't load chores.")}</div>
       ) : !loading && !chores.some(inCategory) ? (
-        <div className="empty-card"><span className="emoji">✨</span>{category ? t('No chores in this category for this day.') : t('No chores for this day.')}</div>
+        <div className="empty-card chores-empty"><span className="emoji">✨</span>{isPhone && everyoneAway ? t("Everyone’s away: chores wait until you’re back.") : category ? t('No chores in this category for this day.') : t('No chores for this day.')}</div>
       ) : (
         <div className="chore-columns" style={columnsGridStyle}>
           {active.map(col => {
@@ -786,7 +802,15 @@ export default function Chores() {
         <SchoolworkEditor work={schoolwork} onClose={() => { setSchoolwork(null); load() }} />
       </Suspense>}
 
-      {parentDevice && <button className="fab" onClick={() => setEditChore('new')} aria-label={t('Add chore')}><PlusIcon /></button>}
+      {parentDevice && <button className="fab" onClick={() => isPhone ? setAddOpen(true) : setEditChore('new')} aria-label={t('Add chore')}><PlusIcon /></button>}
+
+      {addOpen && parentDevice && <Sheet title={t('Add chore')} onClose={() => setAddOpen(false)}>
+        <div className="sheet-links">
+          <button type="button" className="sheet-link" onClick={() => { setAddOpen(false); setEditChore('new') }}><PlusIcon /><span>{t('New chore')}</span><ChevronRight /></button>
+          <button type="button" className="sheet-link" onClick={() => { setAddOpen(false); setLibraryOpen(true) }}><span className="pick-lead" aria-hidden="true">🧰</span><span>{t('From the library')}</span><ChevronRight /></button>
+          <a className="sheet-link" href="#/away" onClick={() => setAddOpen(false)}><span className="pick-lead" aria-hidden="true">✈️</span><span>{t('Plan time away')}</span><ChevronRight /></a>
+        </div>
+      </Sheet>}
 
       {suggestFor === 'who' && (
         <Sheet title={t('Who has an idea?')} onClose={() => setSuggestFor(null)}>
@@ -923,12 +947,7 @@ function ChoreEditSheet({ chore, draft, resetTime, onClose, onSaved }: { chore: 
     <Sheet title={chore ? t('Edit chore') : draft ? t('Make it repeat') : t('New chore')} onClose={onClose} dirty="auto"
       actions={
         <>
-          {chore && <select className="settings-select actions-select" aria-label={t('Chore actions')} value="" onChange={e => { if (e.target.value === 'delete') void del(); if (e.target.value === 'library') void saveToLibrary(); if (e.target.value === 'reset') resetTime?.run() }}>
-            <option value="" disabled hidden>{t('More…')}</option>
-            {!chore.libraryId && <option value="library">{t('Save to library')}</option>}
-            {resetTime && <option value="reset">{resetTime.label}</option>}
-            <option value="delete">{t('Delete chore…')}</option>
-          </select>}
+
           <button className="btn btn-primary" onClick={submit} disabled={!title.trim() || !isSingleEmoji(emoji) || !scheduleValid || !groupLoaded}>{chore ? t('Save') : t('Add chore')}</button>
         </>
       }>
@@ -958,10 +977,11 @@ function ChoreEditSheet({ chore, draft, resetTime, onClose, onSaved }: { chore: 
       </div>
       <div className="field">
         <label htmlFor="chore-ongoing">{t('Completion')}</label>
-        <select id="chore-ongoing" value={ongoing ? 'ongoing' : 'once'} onChange={e => { const on = e.target.value === 'ongoing'; setOngoing(on); if (on) { setMemberIds([]); setPluginId(null); setRepeatGoal(null) } }}>
-          <option value="once">{t('Once each time it is due')}</option>
-          <option value="ongoing">{t('Keep available for anyone')}</option>
-        </select>
+        <Choose hideLabel label={t('Completion')} id="chore-ongoing" value={ongoing ? 'ongoing' : 'once'} onChange={next => { const on = next === 'ongoing'; setOngoing(on); if (on) { setMemberIds([]); setPluginId(null); setRepeatGoal(null) } }}
+          options={[
+            { value: 'once', label: t('Once each time it is due') },
+            { value: 'ongoing', label: t('Keep available for anyone') },
+          ]} />
         {ongoing && <p className="field-hint">{t('Anyone can do it as often as needed. Each tick earns points and stays in the history. This optional chore does not count toward daily progress or become late.')}</p>}
       </div>
       {!ongoing && <div className="field">
@@ -972,10 +992,11 @@ function ChoreEditSheet({ chore, draft, resetTime, onClose, onSaved }: { chore: 
             <button key={m.id} className={`chip ${memberIds.includes(m.id) ? 'active' : ''}`} aria-pressed={memberIds.includes(m.id)} style={{ ['--chip-color' as string]: m.color }} onClick={() => toggleMember(m.id)}><ChipFace m={m} /> {m.name}</button>
           ))}
         </div>
-        {memberIds.length > 1 && <select aria-label={t('How many of them do it')} value={oneOf ? 'one' : 'each'} onChange={e => setOneOf(e.target.value === 'one')} style={{ marginTop: 8 }}>
-          <option value="each">{t('Each of them does it')}</option>
-          <option value="one">{t('Just one of them does it')}</option>
-        </select>}
+        {memberIds.length > 1 && <Choose hideLabel label={t('How many of them do it')} value={oneOf ? 'one' : 'each'} onChange={next => setOneOf(next === 'one')} style={{ marginTop: 8 }}
+          options={[
+            { value: 'each', label: t('Each of them does it') },
+            { value: 'one', label: t('Just one of them does it') },
+          ]} />}
         <p className="field-hint" id="chore-assign-hint">{memberIds.length > 1
           ? oneOf ? t('The first of them to tick it off gets the points, and it is done for all of them.') : t('Each person ticks it off on their own and gets the points. Changes apply to all of them.')
           : memberIds.length === 0 ? t('Whoever does it first gets the points. Pick several people to give each of them their own.') : t('Pick more people to give each of them their own.')}</p>
@@ -986,20 +1007,22 @@ function ChoreEditSheet({ chore, draft, resetTime, onClose, onSaved }: { chore: 
         <summary>{t('More options')}</summary>
         {settings.features.lists && <div className="field">
           <label htmlFor="chore-checklist">{t('Checklist (optional)')}</label>
-          <select id="chore-checklist" value={listId ?? ''} onChange={e => setListId(e.target.value || null)}>
-            <option value="">{t('None')}</option>
-            {lists.filter(l => !l.archived || l.id === listId).map(l => <option key={l.id} value={l.id}>{l.emoji ? `${l.emoji} ` : ''}{l.name}{l.kind === 'reusable' ? '' : ` (${t(l.purpose === 'pantry' ? 'pantry' : l.kind === 'todo' ? 'todo' : 'shopping')})`}</option>)}
-          </select>
+          <Choose hideLabel label={t('Checklist (optional)')} id="chore-checklist" value={listId ?? ''} onChange={next => setListId(next || null)} sheet
+            options={[
+              { value: '', label: t('None') },
+              ...lists.filter(l => !l.archived || l.id === listId).map(l => ({ value: l.id, label: `${l.emoji ? `${l.emoji} ` : ''}${l.name}${l.kind === 'reusable' ? '' : ` (${t(l.purpose === 'pantry' ? 'pantry' : l.kind === 'todo' ? 'todo' : 'shopping')})`}` })),
+            ]} />
           <p className="field-hint">{t('Every item on the list has to be ticked before this chore can be completed. A reusable list resets once it is.')}</p>
         </div>}
         {!ongoing && (activities.length > 0 || pluginId) && (
           <div className="field">
             <label htmlFor="chore-activity">{t('Do an activity (optional)')}</label>
-            <select id="chore-activity" value={pluginId ?? ''} onChange={e => setPluginId(e.target.value || null)}>
-              <option value="">{t('None')}</option>
-              {activities.map(p => <option key={p.id} value={p.id}>{p.emoji} {p.enabled ? p.name : t('{name} (off)', { name: p.name })}</option>)}
-              {pluginId && !activities.some(p => p.id === pluginId) && <option value={pluginId}>{t('Activity not available')}</option>}
-            </select>
+            <Choose hideLabel label={t('Do an activity (optional)')} id="chore-activity" value={pluginId ?? ''} onChange={next => setPluginId(next || null)} sheet
+              options={[
+                { value: '', label: t('None') },
+                ...activities.map(p => ({ value: p.id, label: `${p.emoji} ${p.enabled ? p.name : t('{name} (off)', { name: p.name })}` })),
+                ...(pluginId && !activities.some(p => p.id === pluginId) ? [{ value: pluginId, label: t('Activity not available') }] : []),
+              ]} />
             {pluginId && (
               <div className="chore-minutes">
                 <label htmlFor="chore-minutes">{t('Minutes')}</label>
@@ -1009,10 +1032,7 @@ function ChoreEditSheet({ chore, draft, resetTime, onClose, onSaved }: { chore: 
             )}
             <p className="field-hint">{t("Playing it in Kinwall counts: once the day's active play reaches the minutes, the chore completes itself. It can still be ticked by hand.")}</p>
             {pluginId && (
-              <div className="toggle-row">
-                <label id="chore-approve-play-label">{t("Needs a parent's OK even for timed play")}</label>
-                <button className={`switch ${approveTimedPlay ? 'on' : ''}`} role="switch" aria-checked={approveTimedPlay} aria-labelledby="chore-approve-play-label" onClick={() => setApproveTimedPlay(v => !v)}><span className="knob" /></button>
-              </div>
+              <Switch checked={approveTimedPlay} onChange={() => setApproveTimedPlay(v => !v)} label={t("Needs a parent's OK even for timed play")} id="chore-approve-play-label" />
             )}
           </div>
         )}
@@ -1026,24 +1046,32 @@ function ChoreEditSheet({ chore, draft, resetTime, onClose, onSaved }: { chore: 
         </div>
         {!pluginId && <div className="field">
           <label htmlFor="chore-timer">{t('Timer (optional)')}</label>
-          <select id="chore-timer" value={timerMinutes ?? ''} onChange={e => setTimerMinutes(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">{t('None')}</option>
-            {[...new Set([5, 10, 15, 20, 25, 30, 45, 60, 90, 120, ...(timerMinutes ? [timerMinutes] : [])])].sort((a, b) => a - b).map(m => <option key={m} value={m}>{durationLabel(m)}</option>)}
-          </select>
+          <Choose hideLabel label={t('Timer (optional)')} id="chore-timer" value={timerMinutes ?? ''} onChange={next => setTimerMinutes(next === '' ? null : next)}
+            options={[
+              { value: '', label: t('None') },
+              ...[...new Set([5, 10, 15, 20, 25, 30, 45, 60, 90, 120, ...(timerMinutes ? [timerMinutes] : [])])].sort((a, b) => a - b).map(m => ({ value: m, label: durationLabel(m) })),
+            ]} />
           <p className="field-hint">{t('Tap the chore to start a timer this long. When it rings, it offers to mark the chore done.')}</p>
         </div>}
         <div className="field">
           <label htmlFor="chore-approval">{t("Needs a parent's OK")}</label>
-          <select id="chore-approval" value={needsApproval === null ? 'default' : needsApproval ? 'yes' : 'no'} onChange={e => setNeedsApproval(e.target.value === 'default' ? null : e.target.value === 'yes')}>
-            <option value="default">{assignee ? (defaultApproval ? t('Default (yes)') : t('Default (no)')) : t('Default')}</option>
-            <option value="yes">{t('Yes')}</option>
-            <option value="no">{t('No')}</option>
-          </select>
+          <Choose hideLabel label={t("Needs a parent's OK")} id="chore-approval" value={needsApproval === null ? 'default' : needsApproval ? 'yes' : 'no'} onChange={next => setNeedsApproval(next === 'default' ? null : next === 'yes')}
+            options={[
+              { value: 'default', label: assignee ? (defaultApproval ? t('Default (yes)') : t('Default (no)')) : t('Default') },
+              { value: 'yes', label: t('Yes') },
+              { value: 'no', label: t('No') },
+            ]} />
           <p className="field-hint">{t("Ticks from wall screens and kids' devices wait for a parent to approve before the points count.")} {assignee
             ? (pluginId ? t("Default follows {name}'s setting in Settings → Family; timed play approves itself unless the switch above is on.", { name: assignee.name }) : t("Default follows {name}'s setting in Settings → Family.", { name: assignee.name }))
             : (pluginId ? t('Default follows the setting of whoever does it in Settings → Family; timed play approves itself unless the switch above is on.') : t('Default follows the setting of whoever does it in Settings → Family.'))}</p>
         </div>
       </details>
-    </Sheet>
+
+    {chore && <div className="sheet-danger-zone choice-actions" role="group" aria-label={t('Chore actions')}>
+      {!chore.libraryId && <button type="button" className="btn btn-secondary" onClick={() => { void saveToLibrary(); }}>{t('Save to library')}</button>}
+      {resetTime && <button type="button" className="btn btn-secondary" onClick={() => { resetTime?.run() }}>{resetTime.label}</button>}
+      <button type="button" className="link-btn link-danger" onClick={() => { void del(); }}>{t('Delete chore…')}</button>
+    </div>}
+  </Sheet>
   )
 }

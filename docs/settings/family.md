@@ -102,9 +102,24 @@ Also on this tab, admin only:
 
 See [Chores](../using/chores.md) for how these play out day to day.
 
+## Away days
+
+**Open away days** goes to [Away days](../using/away.md) (`#/away`): whole days when someone isn't home, with or without a trip, when their chores pause or go to someone at home for a while. It's here, and in Chores, so it works whether or not [Trips](../using/trips.md) is on. Grown-ups' devices only.
+
 ## Meals
 
 When the Meals feature is on, this tab has the family's usual meal times: **Breakfast** 7:30 AM, **Lunch** 12:00 PM, **Dinner** 6:00 PM and **Snack** 3:00 PM unless you change them. A meal without its own time goes on the calendar at its usual time, and the meal sheet shows it under the **Time** field. Changing a usual time doesn't move events already on the calendar. API: `mealTimes` in `GET` / `PATCH /api/settings`, as `{ "breakfast": "07:30", "lunch": "12:00", "dinner": "18:00", "snack": "15:00" }` (send all four). See [Meals](../using/meals.md#the-calendar).
+
+### Meal kit cook-by dates
+
+Under **Meals**, a parent can change **Cook meal kits within** from 1 to 14 days (default 7).
+Every box's cook-by date is its arrived date plus this many days, including boxes already on
+hand, unless an item has its own date. This helps [plan meal kits](../using/meals.md#meal-kits)
+before their cook-by dates. Prepped food defaults to 4 days and frozen food to 90 days
+(about 3 months), independently of this setting. Change an individual item's date in
+**Meals → Ready to cook → Edit**, or when adding it; no extra family settings are needed.
+Wall screens and children's devices can read the API setting; only a parent can change it.
+The field is `mealKitDays` in `GET` / `PATCH /api/settings`; older settings without it use 7.
 
 ## Shopping
 
@@ -115,3 +130,9 @@ When the Lists feature is on, a parent's device sets a default store for each ty
 ## Outings
 
 **Community calendars** (parents' devices, while [Outings](../using/outings.md) is on): a town, library or school calendar's iCal link, read once a day. Its events wait at the top of **Outings → Upcoming** to **Keep** or mark **Not for us**, and never go on the family calendar. Each one has a name, a category and "who it's for" for its events, and words to skip ("meeting, committee, board, hearing" to start). See [Community calendars](../using/outings.md#community-calendars).
+
+## Birthday message
+
+On a grown-up's full-access device, open **Settings → Family**, choose a person, then enter an optional **Birthday message** (up to 200 characters; an emoji can count as 2). **Preview** shows the birthday welcome with the unsaved message, name, avatar and color. It does not use up their birthday welcome. Save the member to keep the message.
+
+The heading stays **Happy birthday, Maya!**; your message replaces the sentence below it. Leave it empty to use **Hope your day is full of your favorite things.** The same message is used each birthday until a grown-up changes it. It is plain text, with no formatting or scheduled messages. Children's devices cannot edit it.

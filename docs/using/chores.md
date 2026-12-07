@@ -75,7 +75,7 @@ The repeat and due date fields come right after **Assign to**; **Checklist**, **
 
 Pick more than one person under **Assign to** to give each of them their own copy of the chore, such as **Set the table** for Maya and Leo but not Sam. Each copy shows in that person's column and is ticked off on its own: Maya finishing hers doesn't tick off Leo's, and each earns the points. **🌟 Anyone** is different: one chore that whoever does it first gets the points for.
 
-The copies stay linked. Editing one and tapping **Save** changes them all, and tapping a person under **Assign to** before saving adds or removes their copy. Down to one person, it's an ordinary chore again. **More… → Delete chore…** deletes every copy. Copies that were ever done keep their history and points, as for any chore.
+The copies stay linked. Editing one and tapping **Save** changes them all, and tapping a person under **Assign to** before saving adds or removes their copy. Down to one person, it's an ordinary chore again. **Delete chore…** deletes every copy. Copies that were ever done keep their history and points, as for any chore.
 
 When only one of them needs to do it (walk the dog: Maya or Leo, not both), pick them and choose **Just one of them does it** instead of **Each of them does it**. It's then one chore, shown under **🌟 Anyone** as "Maya or Leo". The first of them to tick it off gets the points, and it's done for the day. Only they can tick it off, **Who did it?** offers only them, and it reaches their devices like their own chores. The others' streaks don't break because someone else did it. Handing out a [library chore](#chore-library) to several people offers the same choice.
 
@@ -101,7 +101,7 @@ Each child sees a daily chore during their assigned week and none during the oth
 
 Chores created through the API or MCP can use other RRULE options. The editor keeps unsupported rules intact when you change unrelated details; choosing another repeat option replaces the rule. Recurring chores without an explicit start date use their creation day in the household timezone. Chores repeat daily or slower: repeats within a day and schedules that never happen are refused.
 
-**More… → Delete chore…** (in the chore's edit sheet) removes the chore from every list. If it was ever done, its history stays: points already earned from it are kept, it still counts on [profiles](profiles.md), and it stays in the data export. A chore that was never done is removed completely.
+**Delete chore…** (in the chore's edit sheet) removes the chore from every list. If it was ever done, its history stays: points already earned from it are kept, it still counts on [profiles](profiles.md), and it stays in the data export. A chore that was never done is removed completely.
 
 ## Checklists
 
@@ -151,7 +151,7 @@ A chore can be "*N* minutes of an activity", such as **🔤 5 min of Sight words
 * Leaving asks first. While a chore's time is counting, the **Leave?** question says so ("Your 10 minutes of Spelling practice will stop counting"). See [Activities](activities.md#playing-an-activity).
 * Play adds up across the day, per person and activity, in the household timezone, up to 4 hours a day. The chore completes once, on a day it's due, and earns its points, events and notifications like a tick. An **Anyone** chore goes to whoever reaches the time first.
 * If the activity is removed or turned off, the card says so. On a parent's device it reads "This chore's activity isn't installed." (or "Sight words is turned off.") with a link, **Install it from Get more activities** (or **Turn it on in Get more activities**), that opens **Activities → Get more activities**. A parent's device can still tick it off as usual. On a wall screen or a kid's device the card says "Do it with a grown-up, and a parent will okay it.", and ticking it always waits for a parent's OK (see [Parent approval](#parent-approval)), whatever the chore's own approval setting, so nobody earns the points for an activity that isn't there. The API enforces this too: `POST /api/chores/{id}/complete` from a display key comes back `pending: true`.
-* **Reset the time** (parent devices only): if you opened an activity as your child to check something and their time started counting, reset it. On **Chores**, tap **✏️ Edit chores** and then the chore, then pick **More… → Reset today's time…** (for an **Anyone** chore, filter to the person first). In the activity itself, tap the chore's progress at the top. Either way you confirm first. That person's time for that activity and day goes back to 0, and the 4-hour daily limit starts over with it. A chore their play already completed **stays done** with its points; untick it as well if it shouldn't count. Wall screens and kids' devices never see this.
+* **Reset the time** (parent devices only): if you opened an activity as your child to check something and their time started counting, reset it. On **Chores**, tap **✏️ Edit chores** and then the chore, then pick **Reset today's time…** (for an **Anyone** chore, filter to the person first). In the activity itself, tap the chore's progress at the top. Either way you confirm first. That person's time for that activity and day goes back to 0, and the 4-hour daily limit starts over with it. A chore their play already completed **stays done** with its points; untick it as well if it shouldn't count. Wall screens and kids' devices never see this.
 
 **API and MCP:** `pluginId` and `pluginMinutes` on `POST/PATCH /api/chores`, `activity` progress (`needSeconds`, `doneSeconds`, `available`) on `GET /api/chores/day`. The player sends `POST /api/plugins/{id}/playtime {member, seconds}` about every 30 seconds (at most 60 seconds a call; display keys may). It returns that person's activity chores due today with their progress. `DELETE /api/plugins/{id}/playtime?member=&date=` resets one person's time for a day (default today; full access only) and returns the same progress for that day. In MCP, `reset_activity_time` does the same; use the `activity` and `minutes` arguments on `create_chore` and `update_chore`.
 
@@ -217,18 +217,22 @@ When a grown-up answers, your device gets a notification and **Chore ideas** sho
 
 ## Chore library
 
-Some jobs don't fit a schedule: clean out the car, wash the windows, flip the mattress. The **chore library** keeps them ready to hand out. Open it with **🧰 Library** at the top of the Chores tab (parent devices only).
+Some jobs don't fit a schedule: clean out the car, wash the windows, flip the mattress. The **chore library** keeps them ready to hand out. On a phone, tap **+ → From the library**; on a tablet or wall display, use **🧰 Library** at the top of Chores (parent devices only).
 
 * Each saved chore has a title, emoji, points, and optionally a checklist, the person it usually goes to, notes, whether it needs a parent's OK, and **About every** a number of days, weeks or months.
 * **About every** is not a schedule. It's a hint: once a chore has been about that long since it was last done (90% of the way there), it moves to the top with **⏰ Due-ish**. Each row says how it's going, for example "Last done 5 weeks ago · usually every 4 weeks", "Not done yet" or "To do: Maya, Sat".
 * **Tap a chore** to hand it out: pick **Who** (one person, several, or **Anyone**) and **When** (**Today**, **Tomorrow**, **This weekend** or **Pick a date**), then **Add chore**. It becomes a normal one-off chore with the same points, checklist and approval setting. Picking several people gives each their own copy to tick off, just like a [chore for several people](#chores-for-several-people). The library stays open, so you can hand out a few in a row.
 * **Again · Maya** gives a chore to whoever got it last time (Maya here, or everyone it went to if it went to several people), for today, in one tap. **Undo** on the "Added" message takes it back. The rows stay where they are until you close the library, so the next **Again** doesn't move under your finger.
-* **More… → Make it repeat…** opens the chore editor filled in, repeating at the chore's **About every** (for example every 4 weeks). Change the schedule there if you like.
-* **More… → Edit library chore…** changes the saved chore (chores already handed out stay as they are), and **Remove from library…** at the bottom of that sheet deletes it.
-* **Save to library** (in a chore's edit sheet, under **More…**) saves an existing chore to the library. Its history comes along, so "last done" is right from the start.
+* **Make it repeat…** opens the chore editor filled in, repeating at the chore's **About every** (for example every 4 weeks). Change the schedule there if you like.
+* **Edit library chore…** changes the saved chore (chores already handed out stay as they are), and **Remove from library…** at the bottom of that sheet deletes it.
+* **Save to library** (at the bottom of a chore's edit sheet) saves an existing chore to the library. Its history comes along, so "last done" is right from the start.
 * **New library chore** adds one from scratch. A new family starts with a few common ones (clean out the car, wash the windows, deep-clean the fridge, flip the mattress, organize the garage, wipe the baseboards, rake leaves, sort out the closet). Remove the ones you don't need; they don't come back.
 
 "Last done" counts chores made from the library item and approved, so a tick still waiting for a parent's OK doesn't count yet. Wall screens and kids' devices can't open or change the library, but they do the chores handed out from it as usual. The library is included in [export and import](../your-data/export-import.md).
+
+## Away days
+
+When someone's away (band camp, a trip), a grown-up sets [away days](away.md) from **+ → Plan time away** on a phone, or **✈️ Away days** at the top of Chores on a tablet or wall display. The compact away notice groups people by return date; on a parent's device, tap it to open Away days. Their own chores pause on those days, stay due, or go to someone at home for a while ("From Maya until Tue" on the recipient's list) and come back afterward. Nothing piles up as late when they're back. While someone's away, the leaderboard marks them ✈️ **Away**.
 
 ## Points, late completion credit
 
@@ -246,13 +250,14 @@ Points are fixed at the moment you tick a chore off. Changing a chore's points l
 A member's 🔥 streak counts consecutive days on which **every chore assigned to them and due that day** was completed.
 
 * Days with nothing due are skipped. They don't break the streak.
+* [Away days](away.md) are skipped the same way, without using a grace day, and a long trip doesn't lose a streak from before it. Paused schoolwork is skipped the same way.
 * Today only counts once its chores are done.
 * `streakGraceDays` (0–3, default **1**): a streak survives that many missed days in any rolling 7 days. Set it to 0 for the strict rule, where any miss ends the streak.
 * Streaks look back at most 60 days. 🔥*N* shows from 2 days up.
 
 ## Leaderboard
 
-Above the columns, a leaderboard ranks members by points, each shown with "pts". The menu at its start picks the period: **Today**, **This week** or **This month**. It changes only the leaderboard, not the chores below. The period is remembered per device, and the week follows the household week start. Tap someone's pill to open their [profile](profiles.md).
+Above the columns, a leaderboard ranks members by points, each shown with "pts". The menu at its start picks the period: **Today**, **This week** or **This month**. It changes only the leaderboard, not the chores below. The period is remembered per device, and the week follows the household week start. Tap someone's pill to open their [profile](profiles.md). On a parent's phone, tapping a pill first offers **Profile**, **Give points**, and **Rewards** (when enabled).
 
 * Ranking is by points, then completions, then name. Members with equal points and completions share a rank. Someone with no points yet shows no rank, so a fresh day doesn't put everyone at #1.
 * The leader gets 👑 (bouncing when the lead changes). Members with no activity still appear.
@@ -263,7 +268,7 @@ Above the columns, a leaderboard ranks members by points, each shown with "pts".
 Points are also a currency. A member's **balance** is every point they've ever earned from chores, check-ins and [bonus points](#bonus-points), minus what they've spent in the [sticker shop](activities.md#sticker-book) and on [rewards](rewards.md). A reward a parent says no to gives its points back.
 
 * The leaderboard and the member's today/week points always count what was **earned**. Spending never lowers a rank.
-* Each leaderboard pill also shows the balance, such as "22 to spend", and so does each person's column ("⭐ 22 to spend"). Tap the column's balance, or **🎁 Rewards** next to the date, to open [Rewards](rewards.md) for that person.
+* Each leaderboard pill also shows the balance, such as "22 to spend", and so does each person's column ("⭐ 22 to spend"). Tap the column's balance, **Rewards** from **More**, or **🎁 Rewards** next to the date on a tablet or wall display, to open [Rewards](rewards.md) for that person.
 * Spending is recorded in a points ledger. **Points history** on [Rewards](rewards.md#whats-on-the-screen), under the balance, shows it. `GET /api/members/{id}/points` returns `{ balance, earnedTotal, spentTotal, entries }`, with the last 50 ledger entries. The member list (`GET /api/members`) includes `balance` too.
 * Unticking a completed chore takes its points back out of the balance (deleting a chore doesn't: its history stays). A balance can end up below zero that way. New purchases then wait until it's back up.
 * **Settings → Family → Chores** has **Rewards** (on/off), **Sticker shop** (on/off) and **Sticker prices** (Free, 50%, 100% or 150%).
@@ -273,7 +278,7 @@ Points are also a currency. A member's **balance** is every point they've ever e
 
 Sometimes a kid earns points for something that isn't a chore: carrying the groceries, helping a sibling. A parent can give them directly.
 
-* On a parent's device, tap **⭐ Give points** next to the date on the Chores tab, or **Give points** under someone's points on their [profile](profiles.md). Pick who, how many (+5, +10, +25 or any whole number up to 500), an optional note ("Helped carry groceries", up to 80 characters) and the day it counts on (today or earlier).
+* On a parent's device, tap a person on the Chores leaderboard, then **Give points** on a phone; use **⭐ Give points** next to the date on a tablet or wall display, or **Give points** under someone's points on their [profile](profiles.md). Pick who, how many (+5, +10, +25 or any whole number up to 500), an optional note ("Helped carry groceries", up to 80 characters) and the day it counts on (today or earlier).
 * Bonus points count like chore points: the balance to spend, today's and this week's points, the [leaderboard](#leaderboard) and the profile's points earned. They aren't a chore, so they don't change [streaks](#streaks-and-grace-days) or the number of chores done.
 * The kid's own devices get a notification ("🎉 You got 10 bonus points") with the note.
 * Gave it by mistake? Tap **Undo** on the "Gave Maya 10 points" message, or tap the bonus under **Bonus points** on their profile to take it back.
@@ -310,7 +315,7 @@ A per-device **Chore reminder** at a set time lists chores still open today for 
 
 ![Edit chores on the wall display: Up and Down below each card, Set the table under Kitchen and Put a wash on under Household, available anytime](../screenshots/ipad-chores-order.png)
 
-On a parent's device, turn on **Edit chores**. Drag chores within a person's column, or use
+On a parent's device, turn on **Edit chores** (the pencil button next to the date on a phone). On a phone, **+ → New chore** adds a chore; an empty day stays compact, and explains when everyone's away. Drag chores within a person's column, or use
 **Up** and **Down** on a touchscreen or with a keyboard: below each card in a narrow column, as on
 a tablet or wall display, or beside it (↑ and ↓) on a phone. The order is saved
 for future days too. Each person's linked copy keeps its own order. A saved order takes
@@ -342,3 +347,5 @@ A checklist can still be required; a reusable checklist resets after each tick.
 ## Schoolwork alongside chores
 
 With [School](school.md#schoolwork) on, homework, lessons, tests and projects also appear in each kid’s daily chores. Schoolwork is grouped together after each kid’s ordinary chores, under one **Schoolwork** heading. Pick **Schoolwork** in the category filter to show just that group. A backpack badge names the kind so homework, lessons, tests and projects are easy to tell apart. Tick it off here or in School; both show the same completion and log the same school time. Schoolwork waiting for a parent’s OK carries the same badge in **To approve**. Editing it opens the School editor with its subject, kind and school-time settings. The date strip includes schoolwork, skipping days off unless it is still due or already ticked.
+
+When suggesting a chore, **Make it repeat** and **I already did it today** are on/off switches.

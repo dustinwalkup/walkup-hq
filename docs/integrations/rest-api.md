@@ -86,11 +86,11 @@ Night settings on `PATCH /api/settings`: the family's night hours are still `qui
 Color settings on `PATCH /api/settings`: `colorScheme` is a built-in id (`peacock` is the default; `meadow` is shown as Peach, `field` as Meadow, plus `ocean`, `lavender`, `midnight`, `eucalyptus`, `slate`, `ink`, `sage`, `graphite`, `berry`, `spring`, `summer`, `autumn`, `winter`, `harvest`, `festive`), `seasonal`, or a `customSchemes` id. `customSchemes` is the family's own schemes, up to 10, each `{ id: "custom-…", name, emoji, light, dark }` with `light`/`dark` as `{ bg, card, text, accent }` hex colors. A scheme whose text or derived dim text is under 4.5:1 on its background or cards, in either mode, is refused with 400 and the failing pairs. `accent`, `backgroundLight`, `backgroundDark` and `customColors` are kept for older clients. `POST /api/settings/color-schemes` (one scheme, display keys too) adds to the family's list without selecting it: `201` with the settings, `409` for a repeated id, `400` when the list already holds 10 (this holds under parallel requests), for too little contrast, or when `emoji` isn't empty or a single emoji.
 `themeMode` is `light`, `dark`, `auto` (follow the device's system setting, the default for a family that hasn't picked one) or `scheduled` (dark between `darkFrom` and `darkTo`).
 `typeface` is the family's typeface: `default` (Nunito, the default), `hyperlegible`, `dyslexia`, `modern`, `playful`, `storybook` or `handwritten`; anything else is refused with 400. It's also on `GET /api/appearance`, and a device can override it locally. Like the other family settings, a display key gets 403 changing it.
-`language` is the family's language, `en` (the default) or `de`; anything else is refused with 400. Shared screens show it, and so does anyone without their own (a member's `language`, `null` by default). A display key gets 403 changing it.
+`language` is the family's language, `en` (the default), `de`, `fr`, or `es`; anything else is refused with 400. Shared screens show it, and so does anyone without their own (a member's `language`, `null` by default). A display key gets 403 changing it.
 `timeFormat` is how clock times read: `auto` (the default), `12` ("3:40 PM") or `24` ("15:40"); anything else is refused with 400. On `auto`, the app follows each device's locale, and text the server writes (notifications, Live Activity headlines, insights) follows the `location` country: 12-hour for US, CA, AU, NZ, PH, IN, PK, BD, EG, SA and MY, 24-hour elsewhere, 12-hour with no location. A device can override it locally. A display key gets 403 changing it.
 Feature switches on `PATCH /api/settings` are sent as the complete `features` object: `{ chores, lists, contacts, paint, photos, notes, messages, trackersReading, trackersMemories, trackersHealth, meals, newscast, polls, outings, checkIns }`. Each value is boolean. `contacts` defaults to `true` when omitted so clients from before the Contacts switch remain compatible; the newer tracker, meals, newscast, polls, outings and checkIns switches also default to on when omitted. The switches hide their feature in the app but keep its data and API available unless a route says otherwise.
 | Setup | `GET /api/setup`, `POST /api/setup/claim` |
-| Members | `GET/POST /api/members`, `PATCH/DELETE /api/members/{id}` (`grownUp: true` keeps `needsApproval` false; `seesFamily` defaults to `true` for a grown-up and `false` for a kid, and changing `grownUp` without it moves it to that default; see [Family](../settings/family.md#members); `grownUp: false` for a grown-up with a private journal entry or a full-access key, passkey or app sign-in of their own is 403 unless the request is their own full-access device, and nothing in that request changes), `PUT /api/members/{id}/avatar` (`{ avatar }`, an emoji, a 1-2 letter initial or `null`; admin keys for anyone, a display key only for its own member and never a widgets key, else 403), `PUT /api/members/{id}/language` (`{ language }`, `en`, `de` or `null` to follow the device and the family; the same rules as the avatar), `PUT /api/members/{id}/picture` (a [profile picture](../using/profiles.md#profile-pictures): a small square image as the body, `image/webp`, `image/jpeg` or `image/png` at most 200 KB, its size in `X-Photo-Width` / `X-Photo-Height`, optional `?from=<photoId>` for the family photo it was cropped from; replaces the old one and returns `{ picture }`, the image's url) and `DELETE /api/members/{id}/picture` (`{ picture: null }`). Both take the same keys as the avatar, never a connected app (403); a member's `picture` is that url or `null`, fetched like a photo (`GET /api/photos/{id}/image`, cached for good: a new picture gets a new url). `GET /api/members/{id}/stats?period=today\|week\|month\|year\|all` (a member's profile numbers; wall screens and kids' devices too, see [Member stats](#member-stats)) |
+| Members | `GET/POST /api/members`, `PATCH/DELETE /api/members/{id}` (`grownUp: true` keeps `needsApproval` false; `seesFamily` defaults to `true` for a grown-up and `false` for a kid, and changing `grownUp` without it moves it to that default; see [Family](../settings/family.md#members); `grownUp: false` for a grown-up with a private journal entry or a full-access key, passkey or app sign-in of their own is 403 unless the request is their own full-access device, and nothing in that request changes), `PUT /api/members/{id}/avatar` (`{ avatar }`, an emoji, a 1-2 letter initial or `null`; admin keys for anyone, a display key only for its own member and never a widgets key, else 403), `PUT /api/members/{id}/language` (`{ language }`, `en`, `de`, `fr`, `es` or `null` to follow the device and the family; the same rules as the avatar), `PUT /api/members/{id}/picture` (a [profile picture](../using/profiles.md#profile-pictures): a small square image as the body, `image/webp`, `image/jpeg` or `image/png` at most 200 KB, its size in `X-Photo-Width` / `X-Photo-Height`, optional `?from=<photoId>` for the family photo it was cropped from; replaces the old one and returns `{ picture }`, the image's url) and `DELETE /api/members/{id}/picture` (`{ picture: null }`). Both take the same keys as the avatar, never a connected app (403); a member's `picture` is that url or `null`, fetched like a photo (`GET /api/photos/{id}/image`, cached for good: a new picture gets a new url). `GET /api/members/{id}/stats?period=today\|week\|month\|year\|all` (a member's profile numbers; wall screens and kids' devices too, see [Member stats](#member-stats)) |
 | Calendars | `GET/POST /api/calendars`, `PATCH/DELETE /api/calendars/{id}`, `POST /api/calendars/{id}/sync`. `GET` marks the family's [default calendar for new events](../settings/calendars.md#calendars) with `default: true` (at most one): `settings.defaultCalendarId` when a parent picked one that's writable and on, else Kinwall's pick. Set it with `PATCH /api/settings` `{ defaultCalendarId }` (admin; `null` goes back to Kinwall's pick). `settings.defaultEventMinutes` (15, 30, 45, 60, 90, 120 or 180; 60 unless set) is the family's [new event length](../settings/calendars.md#calendars): the app's event sheet uses it for the end, and a shared event saved with a time and no `end`, or a meal event with no recipe time, lasts that long; `POST /api/events` still needs an `end`. Calendars carry `filter: { mode: "all" \| "only" \| "except", keywords, allDay: "any" \| "allDay" \| "timed", categoryIds }`, set with `PATCH` (admin; `null` clears it). See [Calendar filters](../using/calendar.md#calendar-filters). |
 | Accounts | `GET /api/accounts`, `DELETE /api/accounts/{id}`, `POST /api/accounts/caldav`, `GET /api/accounts/{id}/remote-calendars`, `POST /api/oauth/{kind}/start`, `GET /api/oauth/{kind}/callback` |
 | Providers | `GET /api/providers`, `PUT /api/providers/public-url`, `PUT/DELETE /api/providers/{kind}` |
@@ -118,7 +118,8 @@ Feature switches on `PATCH /api/settings` are sent as the complete `features` ob
 | Connected apps | `GET /api/authorizations`, `GET /api/authorizations/request`, `POST /api/authorizations/approve`, `PATCH /api/authorizations/{id}`, `DELETE /api/authorizations/{id}` |
 | Webhooks | `GET/POST /api/webhooks`, `PATCH/DELETE /api/webhooks/{id}`, `POST /api/webhooks/{id}/rotate` |
 | Push | `GET /api/push/vapid-public-key`, `/api/push/subscriptions*` (the endpoint must be `https` on a browser push service: Apple `*.push.apple.com`, Google `fcm.googleapis.com`, Microsoft `*.notify.windows.com` or Mozilla `*.push.services.mozilla.com`, else 400; up to 10 browsers per key, a new one replaces that key's oldest browser (never a phone's Kinwall app registration); on a kid's own device `memberIds` is always just that kid, and pushes for other people never reach it), `POST /api/push/test/{id}`, `POST /api/notify`, `GET /api/notifications` (a kid's own device gets only family-wide rows and its own, without the household summary or parent-facing medicine notes; a wall screen leaves out those notes and messages only for grown-ups; `privacy` notes (a device now belongs to someone, their private journal changed) show only on that person's own devices, and a kid's device leaves out the ones about devices; a list update or new poll is left out for the device that made it and that person's other devices; each row has `removable`, whether this key may delete it), `DELETE /api/notifications[/{id}]` (admin; a `privacy` note only from a device of the person it's about, which a kid's own display key may also remove, else 403; clearing all leaves other people's), `PUT/DELETE /api/live-activities/tokens` (the iPhone app's Live Activity tokens, for its own device; a device keeps its 8 newest, the oldest are dropped) |
-| Rewards | `GET/POST /api/rewards`, `PATCH/DELETE /api/rewards/{id}`, `POST /api/rewards/{id}/redeem`, `GET /api/rewards/redemptions`, `POST /api/rewards/redemptions/{id}/approve`, `/decline`, `/given`, `POST /api/rewards/redemptions/{id}/cancel`, `PUT /api/members/{id}/reward-goal`. Display keys list, redeem (alone or split with others: the others' shares wait for a parent's approve) and set a goal (a member's own device only for them; its `GET /api/rewards/redemptions` returns only its member's requests, and `?memberId=` for someone else is `403`; a wall's list leaves out declined requests and their notes), and cancel a member's own pending request from that member's own device (refunded, removed; 403 for walls and other members' devices, 409 once decided); the rest is admin. See [Rewards](../using/rewards.md#export-api-and-integrations) |
+| Rewards | `GET/POST /api/rewards`, `PATCH/DELETE /api/rewards/{id}`, `POST /api/rewards/{id}/redeem`, `GET /api/rewards/redemptions`, `POST /api/rewards/redemptions/{id}/approve`, `/decline`, `/given`, `POST /api/rewards/redemptions/{id}/cancel`, `PUT /api/members/{id}/reward-goal`. Display keys list, redeem (alone or split with others: the others' shares wait for a parent's approve) and set a goal (a member's own device only for them; its `GET /api/rewards/redemptions` returns only its member's requests, and `?memberId=` for someone else is `403`; a wall's list leaves out declined requests and their notes), and cancel a member's own pending request from that member's own device (refunded, removed; 403 for walls and other members' devices, 409 once decided); the rest is admin. A reward's `holiday` (holiday shop) keeps it from display keys, and from `?memberId=` lists, while the holiday countdown is off; redeeming one or setting it as a goal then is `409`, and a goal already on one reads as none until the next countdown. See [Rewards](../using/rewards.md#export-api-and-integrations) |
+| Holiday countdown | `GET/PUT /api/countdown` (admin), `GET /api/members/{id}/countdown`, `POST /api/members/{id}/countdown/{day}/open`, `GET /api/countdown/{day}/image`, `GET /api/countdown/shop` (`{ open, title, until, style }`, the holiday shop's state), `POST /api/members/{id}/countdown/ask` and `POST /api/members/{id}/countdown/approve` (the gate's grown-up OK, admin). Display keys open days and ask (a member's own device only for them) and read the shop. See [Holiday countdown](../using/rewards.md#holiday-countdown) and [Holiday shop](../using/rewards.md#holiday-shop) |
 | Stickers | `GET /api/members/{id}/points` (a member's own device gets another member's balance and totals with `entries: []`: the itemized history is for that member, walls and parents), `GET /api/stickers/packs`, `POST /api/stickers/packs/{packId}/buy`, `GET/POST /api/stickers/scrapbook/{memberId}`, `PATCH/DELETE /api/stickers/scrapbook/{memberId}/{id}`. A member's own device buys and decorates only for them (else `403`). |
 | Photos | `GET/POST /api/photos` (POST body: the raw image), `GET /api/photos/quota`, `PATCH/DELETE /api/photos/{id}`, `GET /api/photos/{id}/image`, `POST /api/photos/export-link`, `GET /api/photos/export.zip`, `POST /api/photos/import` (body: the zip), `GET/POST /api/coloring-pages` (POST body: the PNG), `DELETE /api/coloring-pages/{id}` |
 | Photo folder | `GET /api/photo-folder/next` (self-hosted with `PHOTO_FOLDER`): the next picture, its folder's name URL-encoded in `X-Caption`; display keys may call it. `GET /api/settings` says `photoFolder: true` when there is one. See [Photo folder](../using/photos.md#photo-folder). |
@@ -129,9 +130,31 @@ Feature switches on `PATCH /api/settings` are sent as the complete `features` ob
 | Outings | `GET /api/outings` (soonest first; query `kind`, `from`/`to` (on in that window), `category` (ids), `for` (member ids by the "for me" rule, and/or `kids`, `family`, `grownups`), `interestedBy` (member ids or `any`), `reallyOnly`, `free`, `maxPrice` (cents), `past` (`true`, `false`, `all`), `archived` (`true`, `false`, `all`)), `GET /api/outings/{id}`, `POST /api/outings` (`{ title, kind?, categoryId?, startsOn?, endsOn?, startTime?, endTime?, hours?, placeName?, address?, priceCents?, priceNote?, audience?, memberIds?, ageMin?, ageMax?, url?, ticketsUrl?, ticketsOnSaleAt?, buyBy?, gotTickets?, visitStatus?, lastVisitedOn?, notes?, archived? }`), `PATCH /api/outings/{id}` (the same fields; `archived: true` is "Not for us"), `DELETE /api/outings/{id}`, `PUT /api/outings/{id}/interest` (`{ memberId, level }`, `interested`, `really` or `null`), `POST /api/outings/{id}/calendar` (`{ date?, endDate?, startTime?, endTime?, calendarId?, memberIds? }`: a normal event in the "🎟 Outing" category, linked both ways; `endDate` defaults to `date` and is inclusive for all-day events; timed visits spanning days require `endTime`; `409` if it's already on the calendar), `GET /api/outings/ideas[?for=&free=true]` (the idea cards, the outings they name, the weekend's open time and the forecast), `GET /api/events/{id}/outing`, `GET/POST /api/outing-categories`, `PATCH/DELETE /api/outing-categories/{id}`. Community calendars (admin only): `GET/POST /api/outing-feeds` (`{ name, url, categoryId?, audience?, skipWords? }`, an iCal `.ics` or `webcal://` link, read right away and then once a day 90 days ahead; `lastError` says in plain words why a read failed), `PATCH/DELETE /api/outing-feeds/{id}` (delete removes its waiting items; kept ones stay), `POST /api/outing-feeds/{id}/refresh`, `GET /api/outing-feeds/pile` (new items waiting, by calendar) and `POST /api/outing-feeds/pile/{id}` (`{ keep: true }` joins the list, `false` is "Not for us"). Outings carry `source` (`manual`, `mcp`, `share`, `feed`), `feedId` and `canceled`. Adding from a link or a flyer is `POST /api/share` with `kind: outing` ([Add to Kinwall](../using/share-to-kinwall.md#the-request)). Display keys read and mark interest (a person's own device only for them, else `403`); a kid's own device also adds outings and edits the ones it added, and doesn't get grown-ups-only outings; the rest is admin. `404` while the `outings` feature is off. See [Outings](../using/outings.md). |
 | Family polls | `GET /api/polls[?status=open\|closed]`, `GET /api/polls/{id}`, `POST /api/polls` (`{ question, date?, slot?, options: [{ label?, recipeId? \| restaurantId? }] }`, 2 to 12 choices; a recipe or restaurant choice takes its name unless `label` is given and needs the `meals` feature, else `400`), `PUT /api/polls/{id}/vote` (`{ memberId, optionId }`, `optionId: null` takes it back; `409` once closed), `POST /api/polls/{id}/close` (`{ optionId? }`, default the most votes, a tie goes to the first listed), `PATCH /api/polls/{id}` (`{ question?, mealId? }`), `DELETE /api/polls/{id}`. Display keys read and vote; a person's own device votes only for them (else `403`), a wall screen for anyone; the rest is admin. Each choice lists `votes` (member IDs). `404` while the `polls` feature is off. See [Family polls](../using/polls.md). |
 | Notes | `GET/POST /api/notes`, `PATCH/DELETE /api/notes/{id}`. A member's own device posts as them and changes only their notes; a shared wall changes only notes with no `memberId` (else `403`). See [Discussion](../using/events.md#discussion). |
-| Share | `POST /api/share` (admin): the [Add to Kinwall](../using/share-to-kinwall.md) shortcut. `{ kind?, url?, text?, name?, …restaurant import fields }`; `kind` is `recipe`, `restaurant`, `book`, `event` or `place` (any case; empty is none). A link without `kind` is fetched once (like `import-url`) and sent by its schema.org type: `Recipe` is saved as `import-url` with `save: true` does, `Restaurant`/`FoodEstablishment`/`LocalBusiness` goes to `POST /api/restaurants/import`; an Apple or Google Maps link is a restaurant without a fetch (a Google short link is followed once to the place); anything else is a `400` asking for `kind`. `place`: a contact of kind `place` from `url` (a Maps link's name and address, or a page's) and `name`, `address`, `phone` and `website` (these win; the phones send what Apple Maps' place card or Google Maps' shared text gives): its address, phone, the link as a website labeled "Map" and its own `website` (never a Maps link) labeled "Website", seen by everyone in the family like a new contact; a contact with the same name (case ignored) gets only its empty addresses, phones and websites filled in instead; `link` is `#/contacts?contact=`, and no name is a `400`. `book`: an ISBN-10 or -13 in `text` (dashes allowed) is added like `POST /api/library` with `isbn`; otherwise `text`'s title and author (`Title:`/`Author:` lines, "Wool by Hugh Howey", or a cover's lines) are searched on Open Library and added only on one clear match. `event`: `text` is read for `Title:`, `Date:`, `Time:`, `Place:` and `Notes:` lines or a flyer's wording (the first of each line wins; a model's lines, a `---` line, then the photo's text works: a `Place` with no street address takes the street line from the rest, a bare street takes the "at …" venue line above it, a `Time` with no am/pm or end takes the words' fuller time for the same start, and the other lines worth knowing become `notes`), or `event: { title, date, time, end, place, notes }` (`YYYY-MM-DD`, `HH:MM`; no `time` is all day, an `end` before `time` is the next day, no `end` lasts the family's `defaultEventMinutes`) is taken as it is. Without `save` nothing is saved and the answer has `event` (what was read, for a form). With `save: true` and `calendarId` (a writable calendar from `GET /api/calendars`; left out, the default calendar), it's created like `POST /api/events`, in the household's timezone, with `notes` as its `description`, and `link` is `#/calendar?event=&at=` (`400` with no calendar to add to, without a title or a date, or for a calendar that isn't writable). `preview: true` (a recipe, restaurant, book or place; the app's share sheets) saves nothing and answers `review: true` with `preview: { title, imageUrl, exists, lines, already, token, recipe?, restaurant?, book? }`: `lines` are short lines to show, `already` says what saving does to one already there ("Already in Kinwall: 12 new items will be added."), `recipe` has `{ servings, ingredients, steps, totalMinutes, site }` (counts), `restaurant` `{ cuisine, phone, address, items, sections, added, alreadyThere }` and `book` `{ author, format, shelf }` (`shelf` the one it lands on, Auto's pick for a new book); `link` opens the one already there, else the area. The same share without `preview` saves it; a link's preview has a `token` to send back with it, so the page read for the preview is used (once, for 10 minutes) instead of reading it again. An event, or a book to pick, answers the same with or without `preview`. Always answers `200 { kind, summary, link, review }`: `summary` one notification line, `link` a Kinwall address opening the result (`#/meals?recipe=`, `#/meals?restaurant=`, `#/trackers/library?book=`) or what to check (`review: true`: `#/calendar?draft=event&title=&date=&time=&end=&place=&notes=`, `#/trackers/library?add=&author=`). Errors are `{ error, summary }`: `403` for a display key or when Meals (recipes, restaurants), Reading (books) or Contacts (places) is off, `400`, `404` (unknown ISBN), `422` (no recipe on the page), `429`, `502`. |
+| Share | `POST /api/share` (admin): the [Add to Kinwall](../using/share-to-kinwall.md) shortcut. `{ kind?, recipeKind?, url?, text?, name?, …restaurant import fields }`; `kind` is `recipe`, `restaurant`, `book`, `event` or `place` (any case; empty is none). A link without `kind` is fetched once (like `import-url`) and sent by its schema.org type: `Recipe` is saved as `import-url` with `save: true` does, `Restaurant`/`FoodEstablishment`/`LocalBusiness` goes to `POST /api/restaurants/import`; an Apple or Google Maps link is a restaurant without a fetch (a Google short link is followed once to the place); anything else is a `400` asking for `kind`. `place`: a contact of kind `place` from `url` (a Maps link's name and address, or a page's) and `name`, `address`, `phone` and `website` (these win; the phones send what Apple Maps' place card or Google Maps' shared text gives): its address, phone, the link as a website labeled "Map" and its own `website` (never a Maps link) labeled "Website", seen by everyone in the family like a new contact; a contact with the same name (case ignored) gets only its empty addresses, phones and websites filled in instead; `link` is `#/contacts?contact=`, and no name is a `400`. `book`: an ISBN-10 or -13 in `text` (dashes allowed) is added like `POST /api/library` with `isbn`; otherwise `text`'s title and author (`Title:`/`Author:` lines, "Wool by Hugh Howey", or a cover's lines) are searched on Open Library and added only on one clear match. `event`: `text` is read for `Title:`, `Date:`, `Time:`, `Place:` and `Notes:` lines or a flyer's wording (the first of each line wins; a model's lines, a `---` line, then the photo's text works: a `Place` with no street address takes the street line from the rest, a bare street takes the "at …" venue line above it, a `Time` with no am/pm or end takes the words' fuller time for the same start, and the other lines worth knowing become `notes`), or `event: { title, date, time, end, place, notes }` (`YYYY-MM-DD`, `HH:MM`; no `time` is all day, an `end` before `time` is the next day, no `end` lasts the family's `defaultEventMinutes`) is taken as it is. Without `save` nothing is saved and the answer has `event` (what was read, for a form). With `save: true` and `calendarId` (a writable calendar from `GET /api/calendars`; left out, the default calendar), it's created like `POST /api/events`, in the household's timezone, with `notes` as its `description`, and `link` is `#/calendar?event=&at=` (`400` with no calendar to add to, without a title or a date, or for a calendar that isn't writable). `preview: true` (a recipe, restaurant, book or place; the app's share sheets) saves nothing and answers `review: true` with `preview: { title, imageUrl, exists, lines, already, token, recipe?, restaurant?, book? }`: `lines` are short lines to show, `already` says what saving does to one already there ("Already in Kinwall: 12 new items will be added."), `recipe` has `{ kind, servings, ingredients, steps, totalMinutes, site }` (counts), `restaurant` `{ cuisine, phone, address, items, sections, added, alreadyThere }` and `book` `{ author, format, shelf }` (`shelf` the one it lands on, Auto's pick for a new book); `link` opens the one already there, else the area. For a recipe, `preview.recipe.kind` is the detected type (`meal`, `side`, `dessert`, `basic`) or the explicit type from Kinwall share data. Send optional `recipeKind` with the save to use the type the person chose; without it a new recipe uses detection and an existing recipe keeps its current type. The same share without `preview` saves it; a link's preview has a `token` to send back with it, so the page read for the preview is used (once, for 10 minutes) instead of reading it again. An event, or a book to pick, answers the same with or without `preview`. Always answers `200 { kind, summary, link, review }`: `summary` one notification line, `link` a Kinwall address opening the result (`#/meals?recipe=`, `#/meals?restaurant=`, `#/trackers/library?book=`) or what to check (`review: true`: `#/calendar?draft=event&title=&date=&time=&end=&place=&notes=`, `#/trackers/library?add=&author=`). Errors are `{ error, summary }`: `403` for a display key or when Meals (recipes, restaurants), Reading (books) or Contacts (places) is off, `400`, `404` (unknown ISBN), `422` (no recipe on the page), `429`, `502`. |
 | Data | `GET /api/export`, `POST /api/import`, `GET /api/host-events` |
 | Security activity | `GET /api/security-events?limit=&before=&q=&kinds=` (admin only). See [Security activity](#security-activity). |
+
+Recipe imports detect the type when `kind` is omitted: `POST /api/recipes/import` uses the name; `POST /api/recipes/import-url` uses the page’s category, then keywords, then name. An explicit `kind` wins. Detection uses English hints and defaults to `meal` (main dish).
+
+Link import previews also include optional `recipeCategory`, `keywords` and `cuisine` arrays
+from the page’s recipe data. These text hints support tag suggestions in the preview and are
+not stored when the recipe is saved.
+
+Recipe `kind` accepts `meal` (main dish, the default), `side`, `dessert` or `basic` in recipe reads, writes, imports and the recipe list filter. Shared recipes keep this type. Older saved recipes without a type remain main dishes. Only main dishes appear in swap and pantry suggestions; sides and desserts can be planned by hand.
+
+**Recipe tags.** `GET /api/recipe-tags` lists the household's reusable tags as `{ id, name }`
+entries, including tags with no recipes. Use `POST /api/recipe-tags` or
+`PATCH /api/recipe-tags/{id}` with `{ name }` to create or rename a tag. Names are 1–60
+characters after collapsing whitespace, and names that differ only in case or whitespace
+return `409`. `DELETE /api/recipe-tags/{id}` removes the tag from every recipe and leaves the
+recipes in place. Display keys can read tags. Managing or assigning tags requires full access.
+
+Recipe responses include `tags` (an array of `{ id, name }` entries). Recipe create, edit and
+structured import accept optional `tagIds` (up to 50 IDs). On edit or reimport, omitting
+`tagIds` keeps existing assignments, and `[]` removes all assignments. A tag ID outside the
+household or no longer available returns `400` and leaves the recipe unchanged.
+`GET /api/recipes?tagIds=id1,id2` requires every listed tag and can be combined with the existing
+query filters.
 
 Recipe reads include `cookedCount` (the number of linked meals marked `prepared` across all dates) and `lastCookedDate` (the latest such meal date, or `null`). These are derived from meal history and update when meals are edited or deleted. `createdAt` remains the date the recipe was first added.
 
@@ -593,3 +616,209 @@ are unchanged. Send `dismissed: false` to undo, including after the date leaves 
 counts it as `dismissed` instead of `remaining`, and completing it later clears the dismissal.
 Repeating the same request has the same result. Dismissals are included in JSON backups as
 `choreDismissals`; old backups without that field still import.
+
+## Trips and away days
+
+[Trips](../using/trips.md) starts off (`features.trips` is `false`). While it's off, `/api/trips`
+and every route under it answer 404. [Away days](../using/away.md) live under `/api/away` and keep
+working whether Trips is on or off. Responses from both are sent `Cache-Control: private, no-store`
+and the app never keeps them in its offline cache. The exact fields are in the zod/OpenAPI shapes
+at `/docs` (tags **Trips** and **Away**).
+
+### Trips
+
+- `GET /api/trips` lists basic summaries of every family trip, including trips the viewer isn't
+  going on. Put-away trips (`archivedAt` set) are left out unless you add `?archived=1`.
+  `GET /api/trips/{id}` reads one trip with its stops, stays, legs, day plan and calendar receipts,
+  with booking details included only when this device may see them (`canSeeDetails`).
+- Full reads also include advisory `checks` and `travelDay` (`today`, `timeZone`, `source`
+  (`override`, `stop`, `leg` or `home`), `stopId`). `viewTimeZone` is an optional IANA override for the travel-day view; `null` follows
+  known stops/legs, with an explicit home-time fallback. It never shifts saved dates or away days.
+  Checks report night gaps, overlapping chosen stays, out-of-trip dates and known travel-time
+  conflicts. They are advice, not write validation. Interval `to` is an exclusive boundary for
+  uncovered nights, like a stay's check-out; unknown times cannot establish an exact conflict.
+- Private home/pet care uses `POST /api/trips/{id}/care`,
+  `PATCH /api/trips/{id}/care/{careId}` and
+  `DELETE /api/trips/{id}/care/{careId}?revision=N`. Every write requires the trip revision
+  and full access. Fields include `title`, `kind` (`pet`, `home`, `plants`, `other`), optional
+  `helperName`/`helperContact`, paired nullable `fromDate`/`toDate` (inclusive days at home),
+  `status` (`needed`, `asked`, `confirmed`, `canceled`), checklist `tasks` (`id`, `text`, `done`),
+  `instructions`, `entry`, `emergency` and `sort`. PATCH replaces tasks only when supplied.
+  Responses return the whole projected Trip. All care content is encrypted at rest; only
+  grown-ups' own devices and full-access devices read it. `canEditCare` requires full access.
+  Kids, walls and connected apps receive `care: []` and false care permission flags regardless
+  of booking visibility. `careUnavailable: true` (sent only where care may be read) means at
+  least one record couldn't be decrypted or validated: it's kept, the readable ones are still
+  returned and other trip writes still work, and `GET /api/export?includeTripDetails=1` answers
+  400 until it's fixed. Care is manual planning: it never contacts a helper or creates chores.
+- `POST /api/trips` (grown-up) needs only `title`. Dates, `dateNote`, `location`, `description`,
+  `memberIds` and `status` (`idea`, `planning` or `ready`) are optional; `status` starts as `idea`.
+- `PATCH /api/trips/{id}` (grown-up) needs the trip's current `revision` and changes only the fields
+  you send. Put away and call off a trip with the nullable ISO timestamps `archivedAt` and
+  `canceledAt` (send `null` to undo); there are no boolean versions of these. Changing the dates
+  never moves stays, legs, events, meals, private care or away days. Changing `memberIds` while a stay vote is
+  open answers 409.
+- `DELETE /api/trips/{id}?revision=N` (grown-up) deletes the trip with its stops, stays, legs,
+  day plan and stay votes. Calendar events, meals, outings and away days made from it stay.
+- Any stale `revision` answers 409: read the trip again, then retry.
+- `PUT /api/trips/{id}/marks` and `PUT /api/trips/{id}/items/{itemId}/marks` set
+  `{ memberId, kind }` (`interested`, `really`, or `null` to clear). A person's own device marks
+  only for them.
+- Parts: `POST /api/trips/{id}/{part}`, `PATCH /api/trips/{id}/{part}/{partId}` and
+  `DELETE /api/trips/{id}/{part}/{partId}?revision=N`, where `{part}` is `stops`, `stay-groups`
+  (a stay: where you sleep for some nights, with `checkIn` and `checkOut`), `stays` (the places
+  to compare within a stay), `legs` or `items` (activities, and links to an outing, meal or event
+  by `refId`). Each answers with the whole updated trip. Grown-ups send `revision` with every
+  write. A PATCH changes only the fields you send. A kid's own device can only `POST` an `items`
+  activity with no date or time (a suggestion, credited to that kid). Shared wall screens can't
+  suggest (403); they read, mark and vote for a chosen person.
+- A `stays` place has `kind` (`hotel`, `rental`, `family`, `camping`, `other`) and `cost`
+  (`unknown`, `free`, `contribution`, `price`; `price` needs a `price` object with
+  `amountMinor`, `currency`, `basis`, `fees` and `observedOn`). A `family` place needs only a
+  name: no link, picture, price or booking. `booking` is `none`, `booked`, `canceled`, or for a
+  family place `confirmed_family`. Changing the value of any field of a place other than
+  `booking`, `notes` or `details` clears it as the chosen place, and is
+  refused with 409 while its stay's vote is open. Sending fields with their current values changes
+  nothing, so the choice and vote stay.
+- Booking details are `details` on a stay place (`address`, `contact`, `arrival`,
+  `confirmation`, `manageUrl`, `codes`) or a leg (`confirmation`, `manageUrl`, `notes`). They're
+  encrypted at rest and returned only to devices the trip allows: `detailsAudience` (`grownups`
+  or `everyone`) and `detailsOnWall` (only with `everyone`). A connected app never gets them and
+  gets 403 sending `details`, `detailsAudience`, `detailsOnWall`, `audience`, `audienceMemberIds` or
+  `connectedApps`.
+- `audience` is who sees the trip at all: `everyone` (the default), `grownups` (grown-ups' own
+  devices) or `people` (the own devices of `audienceMemberIds`). Full access always sees every
+  trip; wall screens only `everyone` trips, and connected apps also trips with `connectedApps: true`
+  (default `false`). For anyone else the trip is left out
+  of `GET /api/trips`, `/api/trips/links` and `/api/polls`, reads as 404 (with its parts and stay
+  vote), and isn't named on away periods (`tripId` and `tripTitle` are null).
+- `POST /api/trips/{id}/stay-groups/{stayId}/vote` (grown-up, `{ revision, restart? }`) starts a
+  [family poll](../using/polls.md) with the stay's places as its choices (two to twelve), one vote
+  for each person going. It needs Family polls on and the trip's `memberIds` set. A stay that
+  already had a vote needs `restart: true`, which closes the old round and starts a new one. Vote
+  and close with the usual poll routes. Closing never chooses a place.
+- `POST /api/trips/{id}/stay-groups/{stayId}/choose` (grown-up, `{ revision, optionId }`) marks a
+  place chosen, whatever the votes say; `optionId: null` clears it. Chosen and booked are separate.
+- `POST /api/trips/link-preview` (grown-up, `{ url }`) reads one public `https://` page's own
+  structured data (hotel and rental JSON-LD) or Open Graph/Twitter tags into an editable draft:
+  `name`, `town`, `siteName`, `imageUrl`, `price`, `sleeps`. It saves nothing. When the page
+  can't be read it still answers 200 with `ok: false` and `reason` (`blocked` or `unreadable`),
+  so the link can be saved and the rest typed by hand. It doesn't check prices or availability.
+- `GET /api/trips/stays/{placeId}/image` shows a place's picture the way Meals pictures work:
+  Kinwall keeps only the picture's `https://` link, fetches it through the server each time
+  (public addresses only, images up to 8 MB), and the browser may keep it for seven days
+  (`Cache-Control: private, max-age=604800`). No copy is stored on the server or in the app.
+- `POST /api/trips/{id}/date-change/preview` (grown-up, `{ startDate, endDate }`) lists what's tied
+  to the trip's dates (`away`, `events`, `meals`, `bookedLegs`, `bookedStays`). It changes nothing.
+- `POST /api/trips/{id}/calendar` (grown-up) adds what you pick to one calendar:
+  `{ revision, calendarId, span, legs, stays, items }`. `span: true` adds the whole trip as an
+  all-day event (it needs both dates). `legs` are leg ids (each needs both ends' date, time and
+  time zone), `stays` are the **chosen place ids** (not stay ids; the stay needs both dates) and
+  `items` are activity ids (date, time and time zone; added as one-hour events). Each one gets a
+  receipt in `calendar` with `state` `added`, `failed` or `pending`. Sending it again adds only
+  what failed; a `pending` one (the calendar didn't answer clearly) is never added again by
+  itself, so check the calendar first.
+- `GET /api/trips/links` lists `{ kind, refId, tripId, title, emoji }` for meals, outings and
+  events linked to a trip, and events added from one, so those screens can show **From Trips**.
+  No booking details.
+
+### Away days
+
+- `GET /api/away` (`?from=&to=` for a date range) and `GET /api/away/{id}` read away days. Each
+  person has `startDate`, `endDate`, `leaveDayAway` and `returnDayAway`; `effectiveFrom` and
+  `effectiveTo` are the whole days that count, on the family's home calendar.
+- Saving is two steps (grown-up). `POST /api/away/preview` with the draft (`label`, optional
+  `tripId`, `people`, `keepDue`, `handoffs`) answers with what's paused, kept due and handed over,
+  anything to check (`conflicts`, some `blocking`), what keeps going, and a `token`. Then
+  `POST /api/away` with the same draft and `token`, or `PATCH /api/away/{id}` with it, the
+  `token` and the period's `revision`. If the draft, chores, other away days or the family
+  changed in between, or a blocking conflict remains, it answers 409: preview again.
+- A handoff goes to someone home on all its days, within the owner's away days. Schoolwork can be
+  kept due but not handed over. A school driver who's away while a kid is home is a warning, not
+  a block: arrange the ride yourself. That driver gets no ride reminder while away, and the usual
+  ride settings don't change.
+- `DELETE /api/away/{id}?revision=N` (grown-up) ends the away days from today on. Days already
+  gone stay excused. A stale `revision` answers 409: read the away days again.
+- Away days never edit the chores themselves, mark anything done or award points. Work already
+  done keeps its points, and paused days don't come back as late. Medicines, school records,
+  calendar events, meals and home upkeep due dates don't change.
+
+Backups: see [Export & import](../your-data/export-import.md#trips-and-away-days).
+
+Trip `packingListIds` retains its original field name for compatibility, but accepts active list IDs of any kind: reusable, groceries, shopping, to-do and pantry. Links reference existing lists; unlinking or deleting a trip does not delete them. Normal list permissions apply.
+
+## Ready to cook items
+
+The existing `/api/meal-kits` path stores all three kinds of ready to cook food. Read and
+recipe `kits` entries include `kind` (`kit`, `prepped`, `frozen`) and nullable `title`.
+`recipeId` is nullable in item reads; `recipeName` contains the recipe name or leftover title.
+`cookBy` is the item's explicit override, or `receivedOn` plus `mealKitDays` for a kit,
+4 days for prepped food, or 90 days for frozen food. An explicit date is unchanged by
+family window changes. Items with no remaining units are omitted from reads.
+
+| Method | Path | Body and behavior |
+| --- | --- | --- |
+| POST | `/api/meal-kits` | Parent only. `{ kind, recipeId?, title?, receivedOn, quantity, cookBy?, provider? }`; recipe or title required, quantity integer 1–20. `receivedOn` is the prep/freezing date for homemade food. Returns the item (201). |
+| PATCH | `/api/meal-kits/{id}` | Parent only. `{ quantity?, cookBy?, title?, kind? }`; `cookBy: null` restores the type's default window. Returns `{ ok: true }`. |
+| GET | `/api/meals/prep?date=YYYY-MM-DD` | Planned meals whose `prepOn` is that day and have no `readyId`. |
+| POST | `/api/meals/prep` | Parent only. `{ date, mealIds }` (1–100 IDs). Groups selected meals by recipe (up to 20 units per item), creates prepped items with one unit per meal, and links `readyId` atomically. Repeated completion is safe. Returns `{ ok: true }`. |
+
+Meal create, update and reads support nullable `readyId` and `prepOn`. `prepOn` must precede
+the meal date; dining out cannot be prepped ahead. Creating from a `readyId` fills its recipe
+or makes a freeform meal using the leftover title. A prepared meal consumes its `readyId`
+first; other prepared recipe meals consume the oldest arrived item of any kind. Explicit
+links reserve units before automatic recipe use. Undo is computed from meal status.
+Deleting an item clears meal links and preserves planned meals and their prep days.
+Prep completion uses the latest meal date as `cookBy`, capped at prep date +4 days.
+Full export/import preserves item kind, title, date overrides, Done counts, and meal links.
+
+Weekly planning includes `readyItems` and accepts `readyId` in dinner choices. Board
+`mealKitCount` counts all kinds, and is 0 when Meals is off.
+
+### Imported meal kits
+
+`POST /api/recipes/import` accepts optional
+`kit: { receivedOn: 'YYYY-MM-DD', quantity?: integer 1–20, provider?: string }`.
+`receivedOn` must be a real date; quantity defaults to 1; provider is nonempty, up to 50
+characters, and defaults to the import's `source`. The recipe is still keyed by
+`(source, externalId)`. One box is upserted per `(recipe, provider, receivedOn)`; reimporting
+updates quantity, never adds another box. Omitting `kit` keeps existing import behavior.
+
+Recipe reads include `kits: [{ id, provider, receivedOn, cookBy, quantity, left }]`, only
+entries with `left > 0`, oldest first. Imported items default to kind `kit`.
+`mealKitDays` is a family setting, integer 1–14, default 7, in `GET` / `PATCH /api/settings`.
+Updating it recalculates existing boxes' dates unless an item has its own override.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET | `/api/meal-kits` | On-hand boxes, oldest first: `[{ id, recipeId, recipeName, provider, receivedOn, cookBy, quantity, left, imageUrl }]`. |
+| POST | `/api/meal-kits/{id}/done` | Parent only. Body `{ count?: integer }`, 1–20 and no more than `left`; omitted means all left. Marks units used or tossed; returns `{ ok: true }`. |
+| DELETE | `/api/meal-kits/{id}` | Parent only. Removes a mistaken box; returns `{ ok: true }`, or 404 if missing. |
+
+Wall and child devices can read boxes but get 403 for Done, deletion, imports and settings
+changes. Remaining units follow the ready-item rules above; explicit `done` units are reserved too. Unmarking Cooked returns the unit. Dining-out meals do not use kits. Past cook-by boxes
+remain on hand until used or marked done. Full exports/imports include all boxes and their
+explicit Done counts as `mealKits`, including consumed boxes; `left` is never stored.
+
+`GET /api/board` includes `mealKitCount` (0 while Meals is off). Weekly planning recipes carry
+`kits`; kit suggestions carry `kit` with the same dates and counts. Only main-dish kits are
+suggested, oldest first, excluding recipes already planned that week. Weekly apply refuses
+a kit dinner outside its arrived/cook-by dates. Box and cook-by setting changes invalidate
+an earlier weekly review.
+
+Weekly meal entries also include `status` (`planned` or `prepared`). The browser reserves
+kit units for planned meals and unapplied draft choices, avoiding double-counting cooked meals
+or draft choices already applied to the meal plan. Eligible remaining kits appear directly in
+each night's Dinner choices, from their arrived date through their cook-by date.
+
+### Birthday welcome receipt
+
+`POST /api/members/{id}/birthday-welcome` returns `{show, date, message}` using the household date. On that member's birthday the first device to call claims it and gets `show: true`. That same device (its key) gets `show: true` again, with the message, until it dismisses it, so a lost response, a reload or a day sheet closed mid-request doesn't lose the welcome. Every other device gets `false`. `POST /api/members/{id}/birthday-welcome/dismiss` with `{"date": "YYYY-MM-DD"}` marks this device's receipt for that date dismissed; after that every call returns `false` until the next birthday. It is safe to repeat and leaves another device's or another day's receipt alone. The receipt keeps only the last date per member.
+
+Who may claim (and dismiss) it, refused with 403 otherwise, without writing anything:
+
+* The member's own device, of either access: a kid's or grown-up's everyday-access device, or a grown-up's full-access phone or computer whose owner is that member.
+* A shared everyday-access device (a wall screen, or an everyday device with no owner), which the app uses only when someone's day is opened there.
+* Not a full-access device for anyone but its owner: an unassigned parent device, one owned by another grown-up, automation keys and the server's `ADMIN_API_KEY`. Not another member's own device, widgets or Watch keys, or connected apps (MCP/OAuth).
+
+This is an internal display receipt, with no MCP tool, points, notifications or export history. Migration 0165 creates an empty receipt table and adds an initially empty `members.birthday_message` column. Migration 0166 adds the claiming key and a dismissed flag; receipts written before it count as dismissed, so no greeting is shown twice. Neither backfills or changes birthdays, messages, points or other history. `birthdayMessage` on member create/update accepts up to 200 characters of plain text after trimming (full access), counted in UTF-16 code units like the Settings field, so an emoji such as 🎉 counts as 2; empty, whitespace-only or `null` restores the default. MCP and imports use the same limit. It is included in exports; older imports default it to `null`. The welcome response includes the message only when `show` is true.
