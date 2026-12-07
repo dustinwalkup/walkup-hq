@@ -1,0 +1,134 @@
+// Shared helpers for the Budget tests (specs/household-finance/4-test-plan.md, section 4). Not a
+// *.test.ts file, so it is imported, never run as a test. Importing it has no side effects.
+// Task 0.1 adds setupBudget(), callers() and plaidFake(); later tasks add openSession(),
+// webhookSink(), captureLogs(), countingDb(), rawRows(), txn() and seedMonth().
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { createApp } from '../src/app.ts';
+import { createApiKey, mediaTokenFor } from '../src/auth.ts';
+import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
+import type { Env } from '../src/env.ts';
+
+const MIGRATIONS_DIR = path.join(import.meta.dirname, '..', 'migrations');
+export const ADMIN = 'kw_test_admin';
+/** The all-A test key `upkeep.test.ts` uses. */
+export const TEST_ENCRYPTION_KEY = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+
+export type BudgetOpts = {
+  /** Leave `features.budget` off (the default for a family is off; tests turn it on). */
+  off?: boolean;
+  /** Add PLAID_CLIENT_ID, PLAID_SECRET and PLAID_ENV to the env (fake values). */
+  plaid?: boolean;
+  /** Extra env values, e.g. `{ ENCRYPTION_KEY: undefined }` to test a missing key. */
+  env?: Record<string, unknown>;
+};
+
+export type BudgetSetup = Awaited<ReturnType<typeof setupBudget>>;
+
+/** An in-memory database with every migration, the family "Our Family" (Alex and Sam grown-ups,
+ * Maya and Leo kids) and the env. Same shape as `upkeep.test.ts`'s setup(). */
+export async function setupBudget(opts: BudgetOpts = {}) {
+  const db = openDb(':memory:');
+  applyMigrations(db, MIGRATIONS_DIR);
+  await db.prepare("INSERT INTO settings (key, value) VALUES ('timezone', 'UTC')").run();
+  // Written straight to the settings row: the schema learns `budget` in task 1.1, and a stored
+  // flag is what that task reads. A flag an older parser doesn't know is ignored.
+  if (!opts.off) await db.prepare("INSERT INTO settings (key, value) VALUES ('features', ?)").bind(JSON.stringify({ budget: true })).run();
+  const env = {
+    DB: db,
+    ADMIN_API_KEY: ADMIN,
+    PUBLIC_URL: 'http://localhost',
+    ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
+    ...(opts.plaid ? { PLAID_CLIENT_ID: 'plaid-client-fake', PLAID_SECRET: 'plaid-secret-fake', PLAID_ENV: 'sandbox' } : {}),
+    ...opts.env,
+  } as unknown as Env;
+  const app = createApp();
+  const background: Promise<unknown>[] = [];
+  const ctx = { waitUntil: (p: Promise<unknown>) => background.push(p), passThroughOnException() {}, props: {} };
+  const raw = (p: string, init: RequestInit = {}, key = ADMIN) =>
+    app.request(p, { ...init, headers: { Authorization: `Bearer ${key}`, ...(init.headers as Record<string, string>) } }, env, ctx as never);
+  const req = async (p: string, method = 'GET', body?: unknown, key = ADMIN) => {
+    const res = await raw(p, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }, key);
+    const text = await res.text();
+    return { status: res.status, json: (text ? JSON.parse(text) : null) as any };
+  };
+  const flush = async () => { while (background.length) await Promise.all(background.splice(0)); };
+  const member = async (name: string, color: string, grownUp: boolean) => {
+    const r = await req('/api/members', 'POST', { name, color, ...(grownUp ? { grownUp: true } : {}) });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    return r.json as { id: string; name: string };
+  };
+  const alex = await member('Alex', '#336699', true);
+  const sam = await member('Sam', '#993366', true);
+  const maya = await member('Maya', '#339966', false);
+  const leo = await member('Leo', '#996633', false);
+  return { db, env, ctx: ctx as never, req, raw, flush, alex, sam, maya, leo };
+}
+
+/** One sign-in for every row of the authorization matrix (test plan 5.2), keys by name.
+ * - Full-access: `admin` (ADMIN_API_KEY), `alexOwn`, `samOwn`, `noOwner`, `sharedOwner` (full-access
+ *   sign-ins, `kind = 'session'`), `automation` and `automationAlex` (full-access API keys,
+ *   `kind = 'api'`, no owner / owned by Alex).
+ * - Display: `wall` (shared wall screen), `wallAlexOwned`, `kidLeo`, `everydayAlex` (a grown-up's
+ *   everyday device), `widgets`.
+ * - Other: `media` (a media token). `connectedApp` and `mcp` need an OAuth grant and an MCP call;
+ *   task 1.6 adds them when the guard exists to test them against.
+ * Inserted straight into `api_keys` (so a combination the keys API refuses, like a wall owned by
+ * Alex, can still be tested). */
+export async function callers(s: BudgetSetup) {
+  const make = async (name: string, scope: 'admin' | 'display', o: { kind?: 'api' | 'session'; owner?: string | null; deviceKind?: 'wall' | 'kid' | 'grownup' | 'widgets' | null } = {}) =>
+    (await createApiKey(s.db, name, scope, { kind: o.kind ?? 'api', owner: o.owner ?? null, deviceKind: o.deviceKind ?? null, ...(o.kind === 'session' ? { expiresAt: '2099-01-01T00:00:00.000Z' } : {}) })).key;
+  const media = await mediaTokenFor(s.env, { name: 'ADMIN_API_KEY', scope: 'admin', kind: 'api' });
+  assert.ok(media, 'a media token for the admin key');
+  return {
+    admin: ADMIN,
+    alexOwn: await make('Alex phone', 'admin', { kind: 'session', owner: s.alex.id }),
+    samOwn: await make('Sam phone', 'admin', { kind: 'session', owner: s.sam.id }),
+    noOwner: await make('Unowned sign-in', 'admin', { kind: 'session' }),
+    sharedOwner: await make('Shared sign-in', 'admin', { kind: 'session', owner: 'shared' }),
+    automation: await make('Automation', 'admin'),
+    automationAlex: await make("Alex's automation", 'admin', { owner: s.alex.id }),
+    wall: await make('Kitchen wall', 'display', { owner: 'shared', deviceKind: 'wall' }),
+    wallAlexOwned: await make('Wall owned by Alex', 'display', { owner: s.alex.id, deviceKind: 'wall' }),
+    kidLeo: await make("Leo's tablet", 'display', { owner: s.leo.id, deviceKind: 'kid' }),
+    everydayAlex: await make("Alex's everyday device", 'display', { owner: s.alex.id, deviceKind: 'grownup' }),
+    widgets: await make('Widgets', 'display', { owner: 'shared', deviceKind: 'widgets' }),
+    media: media as string,
+  };
+}
+
+export type PlaidCall = { host: string; path: string; body: any };
+type Scripted = { body?: unknown; status?: number };
+
+/** Replaces `fetch` for plaid.com hosts (sandbox., production.). Script replies per path with
+ * `reply(path, body)` or `error(path, errorCode, ...)`; replies go out in order. Records every call
+ * and throws on a call nobody scripted, so a test can't pass by accident. Other hosts go to the
+ * previous `fetch`. Call `restore()` in `finally`. */
+export function plaidFake(_s?: BudgetSetup) {
+  const previous = globalThis.fetch;
+  const queues = new Map<string, Scripted[]>();
+  const calls: PlaidCall[] = [];
+  const queue = (p: string) => queues.get(p) ?? queues.set(p, []).get(p)!;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+    if (url.hostname !== 'plaid.com' && !url.hostname.endsWith('.plaid.com')) return previous(input, init);
+    const body = typeof init?.body === 'string' && init.body ? JSON.parse(init.body) : null;
+    calls.push({ host: url.hostname, path: url.pathname, body });
+    const next = queues.get(url.pathname)?.shift();
+    if (!next) throw new Error(`plaidFake: no scripted reply for ${url.pathname}`);
+    return new Response(JSON.stringify(next.body ?? {}), { status: next.status ?? 200, headers: { 'Content-Type': 'application/json' } });
+  }) as typeof fetch;
+  return {
+    calls,
+    /** Queue a JSON reply for a Plaid path such as `/transactions/sync`. */
+    reply(p: string, body: unknown) { queue(p).push({ body }); },
+    /** Queue a Plaid error (HTTP 400 with Plaid's error shape). */
+    error(p: string, errorCode: string, errorType = 'ITEM_ERROR', status = 400) {
+      queue(p).push({ status, body: { error_type: errorType, error_code: errorCode, error_message: errorCode, display_message: null, request_id: 'req-fake-1' } });
+    },
+    callsTo: (p: string) => calls.filter((c) => c.path === p),
+    /** Scripted replies nobody used: assert it is 0 at the end of a test. */
+    unused: () => [...queues.values()].reduce((n, q) => n + q.length, 0),
+    restore() { globalThis.fetch = previous; },
+  };
+}

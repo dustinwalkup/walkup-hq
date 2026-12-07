@@ -17,6 +17,21 @@ Kept deliberately small so upstream merges stay easy:
 Everything else is upstream's, including the in-app "Kinwall" name, package names, the Docker
 image name and the D1 database name (`kinwall`). See [Left as upstream](#left-as-upstream).
 
+## Fork-only: Household Finance ("Budget")
+
+Walkup HQ adds a Household Finance feature, Budget, that upstream doesn't have. The spec is in
+[specs/household-finance/](specs/household-finance/). To keep upstream merges easy:
+
+- **Commit scope:** `budget` (for example `feat(budget): add the plan tab`). AGENTS.md's scope list
+  is upstream's; `.github/check-commits.sh` accepts any lowercase scope, so no change is needed there.
+- **Migrations:** numbered `9xxx` (`9001_budget.sql` first), so they never collide with upstream's
+  numbers.
+- **Files:** new Budget code lives in `budget*` files (`server/src/budget/`, `server/src/routes/budget*.ts`,
+  `server/test/budget-*.test.ts`, `web/src/budget*`, `web/test/budget*.test.ts`, `docs/using/budget.md`).
+  `scripts/budget-coverage.sh` checks Budget's test coverage and isn't part of `scripts/check.sh`.
+- **Shared upstream files Budget touches** (each edit kept to a few lines; filled in as tasks land):
+  - _none yet_
+
 ## Remotes
 
 | Remote | URL | Use |
