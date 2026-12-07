@@ -31,6 +31,8 @@ mode = "smart"
 # Worker on later deploys. The Worker applies server/migrations itself (server/src/migrate.ts).
 [[d1_databases]]
 binding = "DB"
+database_name = "kinwall"
+database_id = "efa76e31-d14d-41d3-ac08-b8e1eafb60ed"
 
 [assets]
 directory = "web/dist"
