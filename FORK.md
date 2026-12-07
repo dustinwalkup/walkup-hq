@@ -30,7 +30,9 @@ Walkup HQ adds a Household Finance feature, Budget, that upstream doesn't have. 
   `server/test/budget-*.test.ts`, `web/src/budget*`, `web/test/budget*.test.ts`, `docs/using/budget.md`).
   `scripts/budget-coverage.sh` checks Budget's test coverage and isn't part of `scripts/check.sh`.
 - **Shared upstream files Budget touches** (each edit kept to a few lines; filled in as tasks land):
-  - _none yet_
+  - `server/src/schemas.ts`, `server/src/routes/settings.ts`, `web/src/types.ts`, `web/src/mock.ts`,
+    `web/src/featureConfig.ts`, `web/src/setupSteps.ts`: the `features.budget` switch (task 1.1).
+  - `docs/settings/general.md`: the Budget row in the feature list.
 
 ## Remotes
 

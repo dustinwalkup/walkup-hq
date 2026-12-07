@@ -115,6 +115,7 @@ export interface Features {
   upkeep: boolean // Home upkeep: the tab, its jobs in Due soon, its reminders, chores and supplies (on unless turned off; its routes answer 404 while off)
   school: boolean // School: the tab and its routes (off until a family turns it on; its routes answer 404 while off)
   trips: boolean // Trips: the tab, its Board line and trip polls (off until a family turns it on; its routes answer 404 while off). Away days work either way.
+  budget: boolean // Budget (fork-only): the tab and its routes (off until a family turns it on; its routes answer 404 while off)
   checkIns: boolean // Temp check, goal checks, the energy battery, journals and Insights; check-in points need it too
 }
 

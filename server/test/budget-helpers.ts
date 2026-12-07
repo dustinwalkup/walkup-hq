@@ -31,8 +31,7 @@ export async function setupBudget(opts: BudgetOpts = {}) {
   const db = openDb(':memory:');
   applyMigrations(db, MIGRATIONS_DIR);
   await db.prepare("INSERT INTO settings (key, value) VALUES ('timezone', 'UTC')").run();
-  // Written straight to the settings row: the schema learns `budget` in task 1.1, and a stored
-  // flag is what that task reads. A flag an older parser doesn't know is ignored.
+  // The flag is stored in the settings row, which is what `features.budget` reads.
   if (!opts.off) await db.prepare("INSERT INTO settings (key, value) VALUES ('features', ?)").bind(JSON.stringify({ budget: true })).run();
   const env = {
     DB: db,

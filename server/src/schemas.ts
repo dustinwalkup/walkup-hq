@@ -323,6 +323,7 @@ export const FeaturesSchema = z
     trips: z.boolean().default(false), // Trips starts off; standalone and already-active away days remain available independently
     upkeep: z.boolean().default(true), // Home upkeep: /api/upkeep and its routes answer 404 while off, no upkeep notes, chores or supplies
     school: z.boolean().default(false), // School: /api/school and its routes answer 404 while off. The one switch that starts off: most families don't need it
+    budget: z.boolean().default(false), // Budget (fork-only): off until a family turns it on; its routes answer 404 while off
     checkIns: z.boolean().default(true), // Temp check, goal checks, the energy battery, journals, Insights: no check-in, goal or battery notifications and no check-in points while off
   })
   .openapi('Features');
@@ -460,7 +461,7 @@ export const SettingsPatchSchema = z
       .optional(), // the whole list
     // admin keys only (a display key gets 403). School and Trips have no default here: a client from
     // before them leaves them out, and the saved switch stays (settings.ts settingsWrites merges over what's saved).
-    features: FeaturesSchema.extend({ school: z.boolean().optional(), trips: z.boolean().optional() }).optional(),
+    features: FeaturesSchema.extend({ school: z.boolean().optional(), trips: z.boolean().optional(), budget: z.boolean().optional() }).optional(),
     defaultGroceryStore: z.string().trim().max(60).nullable().optional(), // null clears it
     defaultShoppingStore: z.string().trim().max(60).nullable().optional(),
     mealKitDays: z.number().int().min(1).max(14).optional(),
