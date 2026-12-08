@@ -33,6 +33,7 @@ Walkup HQ adds a Household Finance feature, Budget, that upstream doesn't have. 
   - `server/src/schemas.ts`, `server/src/routes/settings.ts`, `web/src/types.ts`, `web/src/mock.ts`,
     `web/src/featureConfig.ts`, `web/src/setupSteps.ts`: the `features.budget` switch (task 1.1).
   - `docs/settings/general.md`: the Budget row in the feature list.
+  - `server/src/worker-migrations.ts`: registers `9001_budget.sql` (task 1.2; later Budget migrations go here too).
 
 ## Remotes
 
