@@ -16,8 +16,8 @@ test('setupBudget: the demo family, features.budget on unless off', async () => 
 test('callers: every row of the authorization matrix has a key that signs in', async () => {
   const s = await setupBudget();
   const k = await callers(s);
-  assert.equal(Object.keys(k).length, 13);
-  assert.equal(new Set(Object.values(k)).size, 13, 'all different');
+  assert.equal(Object.keys(k).length, 15);
+  assert.equal(new Set(Object.values(k)).size, 15, 'all different');
   for (const name of Object.keys(k).filter((n) => n !== 'media') as (keyof typeof k)[]) {
     assert.equal((await s.req('/api/members', 'GET', undefined, k[name])).status, 200, name);
   }

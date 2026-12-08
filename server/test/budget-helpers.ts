@@ -70,12 +70,16 @@ export async function setupBudget(opts: BudgetOpts = {}) {
  *   `kind = 'api'`, no owner / owned by Alex).
  * - Display: `wall` (shared wall screen), `wallAlexOwned`, `kidLeo`, `everydayAlex` (a grown-up's
  *   everyday device), `widgets`.
- * - Other: `media` (a media token). `connectedApp` and `mcp` need an OAuth grant and an MCP call;
- *   task 1.6 adds them when the guard exists to test them against.
+ * - Other: `media` (a media token), `connectedApp` (an OAuth sign-in that isn't Kinwall's own app) and
+ *   `mcp` (a key that would be `direct` on its own, sent with `callerHeaders('mcp')`, the header
+ *   mcp.ts puts on its in-process calls).
+ * - `automation` differs from `noOwner` only in `kind`: an automation key (`kind = 'api'`, e.g. Home
+ *   Assistant) with no grown-up owner is `denied`; a full-access sign-in (`kind = 'session'`) with no
+ *   owner is `session-required` (design, authorization matrix).
  * Inserted straight into `api_keys` (so a combination the keys API refuses, like a wall owned by
  * Alex, can still be tested). */
 export async function callers(s: BudgetSetup) {
-  const make = async (name: string, scope: 'admin' | 'display', o: { kind?: 'api' | 'session'; owner?: string | null; deviceKind?: 'wall' | 'kid' | 'grownup' | 'widgets' | null } = {}) =>
+  const make = async (name: string, scope: 'admin' | 'display', o: { kind?: 'api' | 'session' | 'oauth'; owner?: string | null; deviceKind?: 'wall' | 'kid' | 'grownup' | 'widgets' | null } = {}) =>
     (await createApiKey(s.db, name, scope, { kind: o.kind ?? 'api', owner: o.owner ?? null, deviceKind: o.deviceKind ?? null, ...(o.kind === 'session' ? { expiresAt: '2099-01-01T00:00:00.000Z' } : {}) })).key;
   const media = await mediaTokenFor(s.env, { name: 'ADMIN_API_KEY', scope: 'admin', kind: 'api' });
   assert.ok(media, 'a media token for the admin key');
@@ -92,9 +96,14 @@ export async function callers(s: BudgetSetup) {
     kidLeo: await make("Leo's tablet", 'display', { owner: s.leo.id, deviceKind: 'kid' }),
     everydayAlex: await make("Alex's everyday device", 'display', { owner: s.alex.id, deviceKind: 'grownup' }),
     widgets: await make('Widgets', 'display', { owner: 'shared', deviceKind: 'widgets' }),
+    connectedApp: await make('Assistant', 'admin', { kind: 'oauth' }),
+    mcp: await make('Assistant over MCP', 'admin', { kind: 'session', owner: s.alex.id }),
     media: media as string,
   };
 }
+
+/** Extra request headers a caller sends: `mcp` calls carry `X-Kinwall-Source: mcp`, like mcp.ts. */
+export const callerHeaders = (name: string): Record<string, string> => (name === 'mcp' ? { 'X-Kinwall-Source': 'mcp' } : {});
 
 export type PlaidCall = { host: string; path: string; body: any };
 type Scripted = { body?: unknown; status?: number };

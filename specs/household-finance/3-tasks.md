@@ -71,8 +71,8 @@ Release 2.
 
 ## Release 1: Manual budget
 
-- [ ] 0. Baseline and setup _(lane A, S)_
-  - [ ] 0.1 Confirm the baseline and record the commit scope
+- [x] 0. Baseline and setup _(lane A, S)_
+  - [x] 0.1 Confirm the baseline and record the commit scope
     - Run `scripts/check.sh` on a fresh worktree and fix nothing upstream. If it fails, stop and
       report it.
     - Add a "Fork-only" note to `FORK.md`: the commit scope `budget`, migrations `9xxx`, and the
@@ -86,27 +86,27 @@ Release 2.
     - _Requirements: 21.1, 21.3_
 
 - [ ] 1. Foundation: switch, schema, encryption and the guard _(lane A)_
-  - [ ] 1.1 Add the `features.budget` switch, off by default _(S)_
+  - [x] 1.1 Add the `features.budget` switch, off by default _(S)_
     - Tests first: the default is `false` for new and existing families; the setting round-trips
       through the settings API.
     - Edit `settings.ts`/`schemas.ts` (server) and `types.ts`/`featureConfig.ts` (web). The label
       is "Budget".
     - Docs: `docs/settings/` feature list.
     - _Requirements: 1.1, 1.2, 1.6_
-  - [ ] 1.2 Write migration `9001_budget.sql` with every table and index in the design _(M)_
+  - [x] 1.2 Write migration `9001_budget.sql` with every table and index in the design _(M)_
     - Tests first: the migration applies to a new database and to a copy of the current schema;
       every index in "Data models" exists; `migrate.test.ts` still passes once it is registered
       in `worker-migrations.ts`.
     - Include the CHECK constraints (plan range, part not zero) and the partial unique index on
       active category names.
     - _Requirements: 21.2, 7.6, 8.2; design D13, D17, Data models_
-  - [ ] 1.3 Define Budget types and zod schemas in `budget/types.ts` _(S)_
+  - [x] 1.3 Define Budget types and zod schemas in `budget/types.ts` _(S)_
     - Row types, API request and response schemas, the `access` values
       (`direct | session-required | denied`), and the shared error shapes (409 conflict,
       401 `locked`).
     - Web lanes build their mock against these, so land this early.
     - _Requirements: 2.9, 2A.8; design API_
-  - [ ] 1.4 Add `budget/seal.ts`: encrypt text with a cached key _(M)_
+  - [x] 1.4 Add `budget/seal.ts`: encrypt text with a cached key _(M)_
     - Tests first:
       - round trip;
       - the output is the `enc:v1:` format that `crypto.ts` can open;
@@ -115,7 +115,7 @@ Release 2.
       - `textMac()` is stable for case and spacing differences.
     - Import the AES key once per isolate.
     - _Requirements: 18.2, 18.3; design D6_
-  - [ ] 1.5 Write the access decision as a pure function, with the full matrix _(M)_
+  - [x] 1.5 Write the access decision as a pure function, with the full matrix _(M)_
     - Tests first: one case per row of the design's authorization matrix, plus the D4 conditions:
       - full-access key + grown-up owner → `direct`;
       - full-access key with no owner, or a shared owner → `session-required`;
@@ -125,7 +125,7 @@ Release 2.
       - a connected app, a media token, or an automation key with no grown-up owner → `denied`;
       - `ADMIN_API_KEY` → `direct`.
     - _Requirements: 2.1–2.5, 2.7; design D4_
-  - [ ] 1.6 Add the Budget router, the guard middleware and `GET /access` _(M)_
+  - [x] 1.6 Add the Budget router, the guard middleware and `GET /access` _(M)_
     - Tests first:
       - every route answers 404 while the switch is off;
       - `/access` answers for every signed-in key;
@@ -136,7 +136,7 @@ Release 2.
       routers (`budget-session.ts`, `budget-plan.ts`, `budget-transactions.ts`) so lanes B–D
       only add to their own file.
     - _Requirements: 1.3, 2.4–2.6, 2A.8; design D2_
-  - [ ] 1.7 Add a route × caller test that covers every Budget route automatically _(M)_
+  - [x] 1.7 Add a route × caller test that covers every Budget route automatically _(M)_
     - Read every `/api/budget` route from the OpenAPI registry and call it as each caller kind.
       Assert the result matches the matrix. A route added later is covered with no test change,
       and a route missing from the registry fails the test.

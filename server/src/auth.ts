@@ -403,6 +403,8 @@ const DISPLAY_ALLOWED: { method: string; pattern: RegExp }[] = [
   { method: 'PATCH', pattern: /^\/api\/push\/subscriptions\/[^/]+$/ },
   { method: 'DELETE', pattern: /^\/api\/push\/subscriptions\/[^/]+$/ },
   { method: 'POST', pattern: /^\/api\/push\/test\/[^/]+$/ },
+  // Budget (fork-only): display keys reach its guard, which decides by device kind (budget/guard.ts).
+  ...['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((method) => ({ method, pattern: /^\/api\/budget(\/.*)?$/ })),
 ];
 
 // What a connected app may never do, whatever its scope: manage how anyone signs in. That's API and
