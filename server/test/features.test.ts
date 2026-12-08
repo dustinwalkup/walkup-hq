@@ -11,8 +11,8 @@ import { runNotifications } from '../src/notify.ts';
 
 const MIGRATIONS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
 const ADMIN_KEY = 'fc_test_admin_key';
-// ALL_ON: every switch at its default (School and Trips start off).
-const ALL_ON = { chores: true, lists: true, contacts: true, paint: true, photos: true, notes: true, messages: true, trackersReading: true, trackersMemories: true, trackersHealth: true, meals: true, newscast: true, announcements: true, inbox: true, polls: true, outings: true, trips: false, upkeep: true, school: false, checkIns: true };
+// ALL_ON: every switch at its default (School, Trips and Budget start off).
+const ALL_ON = { chores: true, lists: true, contacts: true, paint: true, photos: true, notes: true, messages: true, trackersReading: true, trackersMemories: true, trackersHealth: true, meals: true, newscast: true, announcements: true, inbox: true, polls: true, outings: true, trips: false, upkeep: true, school: false, checkIns: true, budget: false };
 
 function setup() {
   const db = openDb(':memory:');
@@ -162,4 +162,21 @@ test('features: an older app that leaves Trips out never turns it back off', asy
   assert.equal((await request('/api/settings', 'PATCH', { features: { ...olderClient, chores: false } })).status, 200);
   const saved = ((await (await request('/api/settings')).json()) as any).features;
   assert.deepEqual([saved.trips, saved.chores], [true, false]);
+});
+
+test('features: Budget is off by default, for a family that saved switches before it existed too, and round-trips', async () => {
+  const { env, request } = setup();
+  assert.equal(((await (await request('/api/settings')).json()) as any).features.budget, false, 'new family');
+  const { budget: _budget, ...before } = ALL_ON;
+  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('features', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify({ ...before, chores: false })).run();
+  const old = ((await (await request('/api/settings')).json()) as any).features;
+  assert.deepEqual([old.budget, old.chores], [false, false], 'existing family: off, other switches kept');
+  assert.equal((await request('/api/settings', 'PATCH', { features: { ...ALL_ON, budget: true } })).status, 200);
+  assert.equal(((await (await request('/api/settings')).json()) as any).features.budget, true);
+  // An older app that leaves Budget out never turns it back off.
+  assert.equal((await request('/api/settings', 'PATCH', { features: { ...before, notes: false } })).status, 200);
+  const saved = ((await (await request('/api/settings')).json()) as any).features;
+  assert.deepEqual([saved.budget, saved.notes], [true, false]);
+  assert.equal((await request('/api/settings', 'PATCH', { features: { ...ALL_ON, budget: false } })).status, 200);
+  assert.equal(((await (await request('/api/settings')).json()) as any).features.budget, false, 'sent: it changes');
 });

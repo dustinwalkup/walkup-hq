@@ -42,6 +42,7 @@ import type { CategoryRow } from '../calendar-categories.ts';
 import { grownUpChangeStmts, isAdultBirthday, kidRefusal, noteGrownUpChange, parseTempCheck, parseTransitions } from './members.ts';
 import { journalOwner, privateNow, type PrivacyRow } from '../journal-privacy.ts';
 import { isConnectedApp } from '../auth.ts';
+import { BudgetExportSchema, budgetDataAllowed, exportBudget, prepareBudgetImport } from '../budget/export.ts'; // fork-only: Budget (FORK.md)
 import { DrainedSchema, FollowupSchema, openDrained, openTempCheck, readCustom, sealCustom, sealTempCheck, type TempCheckRow } from './temp-check.ts';
 import { openEntry, sealEntry, type JournalRow } from './journal.ts';
 import { DoseTimesSchema, LateWindowSchema, loadLogs, loadMedications, NO_REFILL, RefillRequestSchema, RefillSchema, sealLog, sealMedication, type DoseLog } from './medications.ts';
@@ -271,6 +272,8 @@ const ExportSchema = z
       remoteName: z.string(),
       items: z.array(z.object({ itemId: z.string(), remoteId: z.string(), parentId: z.string().nullable(), base: z.record(z.string(), z.unknown()) })),
     })),
+    // Budget (fork-only, budget/export.ts): only for a grown-up's own device or a signed-in shared screen; never for a connected app.
+    budget: BudgetExportSchema.optional(),
   })
   .openapi('Export');
 
@@ -510,6 +513,7 @@ dataRoutes.openapi(
         passkeys: (passkeys as { name: string; created_at: string }[]).map((p) => ({ name: p.name, createdAt: p.created_at })),
         webhooks: (webhooks as WebhookRow[]).map(webhookToApi),
         taskLinks: await exportTaskLinks(db),
+        ...(await budgetDataAllowed(c) ? { budget: (await exportBudget(c.env)) ?? undefined } : {}), // Budget (FORK.md)
       },
       200,
     );
@@ -1236,6 +1240,7 @@ dataRoutes.openapi(
       ...upserts(db, 'item_tags', 'catalog, name_key, tag', catalogs.rows(body.itemTags).map((t, n) => ({ catalog: t.catalog, name_key: t.nameKey, tag: t.tag, sort: 1000 + n }))),
     ];
     writes.push(...travelWrites);
+    if (body.budget && await budgetDataAllowed(c)) writes.push(...await prepareBudgetImport(c.env, body.budget)); // Budget (FORK.md): sealed again, accounts come in disconnected
     if (writes.length) await db.batch(writes);
     for (const m of flips) await noteGrownUpChange(c, m.id, m.name, grownUp(m));
     // An entry already here as health keeps its kind (kind is kept on conflict), so sweep up anything the file brought in as another kind.

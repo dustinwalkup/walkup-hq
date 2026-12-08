@@ -71,8 +71,8 @@ Release 2.
 
 ## Release 1: Manual budget
 
-- [ ] 0. Baseline and setup _(lane A, S)_
-  - [ ] 0.1 Confirm the baseline and record the commit scope
+- [x] 0. Baseline and setup _(lane A, S)_
+  - [x] 0.1 Confirm the baseline and record the commit scope
     - Run `scripts/check.sh` on a fresh worktree and fix nothing upstream. If it fails, stop and
       report it.
     - Add a "Fork-only" note to `FORK.md`: the commit scope `budget`, migrations `9xxx`, and the
@@ -85,28 +85,28 @@ Release 2.
       (test plan, section 4). Later tasks extend it.
     - _Requirements: 21.1, 21.3_
 
-- [ ] 1. Foundation: switch, schema, encryption and the guard _(lane A)_
-  - [ ] 1.1 Add the `features.budget` switch, off by default _(S)_
+- [x] 1. Foundation: switch, schema, encryption and the guard _(lane A)_
+  - [x] 1.1 Add the `features.budget` switch, off by default _(S)_
     - Tests first: the default is `false` for new and existing families; the setting round-trips
       through the settings API.
     - Edit `settings.ts`/`schemas.ts` (server) and `types.ts`/`featureConfig.ts` (web). The label
       is "Budget".
     - Docs: `docs/settings/` feature list.
     - _Requirements: 1.1, 1.2, 1.6_
-  - [ ] 1.2 Write migration `9001_budget.sql` with every table and index in the design _(M)_
+  - [x] 1.2 Write migration `9001_budget.sql` with every table and index in the design _(M)_
     - Tests first: the migration applies to a new database and to a copy of the current schema;
       every index in "Data models" exists; `migrate.test.ts` still passes once it is registered
       in `worker-migrations.ts`.
     - Include the CHECK constraints (plan range, part not zero) and the partial unique index on
       active category names.
     - _Requirements: 21.2, 7.6, 8.2; design D13, D17, Data models_
-  - [ ] 1.3 Define Budget types and zod schemas in `budget/types.ts` _(S)_
+  - [x] 1.3 Define Budget types and zod schemas in `budget/types.ts` _(S)_
     - Row types, API request and response schemas, the `access` values
       (`direct | session-required | denied`), and the shared error shapes (409 conflict,
       401 `locked`).
     - Web lanes build their mock against these, so land this early.
     - _Requirements: 2.9, 2A.8; design API_
-  - [ ] 1.4 Add `budget/seal.ts`: encrypt text with a cached key _(M)_
+  - [x] 1.4 Add `budget/seal.ts`: encrypt text with a cached key _(M)_
     - Tests first:
       - round trip;
       - the output is the `enc:v1:` format that `crypto.ts` can open;
@@ -115,7 +115,7 @@ Release 2.
       - `textMac()` is stable for case and spacing differences.
     - Import the AES key once per isolate.
     - _Requirements: 18.2, 18.3; design D6_
-  - [ ] 1.5 Write the access decision as a pure function, with the full matrix _(M)_
+  - [x] 1.5 Write the access decision as a pure function, with the full matrix _(M)_
     - Tests first: one case per row of the design's authorization matrix, plus the D4 conditions:
       - full-access key + grown-up owner → `direct`;
       - full-access key with no owner, or a shared owner → `session-required`;
@@ -125,7 +125,7 @@ Release 2.
       - a connected app, a media token, or an automation key with no grown-up owner → `denied`;
       - `ADMIN_API_KEY` → `direct`.
     - _Requirements: 2.1–2.5, 2.7; design D4_
-  - [ ] 1.6 Add the Budget router, the guard middleware and `GET /access` _(M)_
+  - [x] 1.6 Add the Budget router, the guard middleware and `GET /access` _(M)_
     - Tests first:
       - every route answers 404 while the switch is off;
       - `/access` answers for every signed-in key;
@@ -136,12 +136,12 @@ Release 2.
       routers (`budget-session.ts`, `budget-plan.ts`, `budget-transactions.ts`) so lanes B–D
       only add to their own file.
     - _Requirements: 1.3, 2.4–2.6, 2A.8; design D2_
-  - [ ] 1.7 Add a route × caller test that covers every Budget route automatically _(M)_
+  - [x] 1.7 Add a route × caller test that covers every Budget route automatically _(M)_
     - Read every `/api/budget` route from the OpenAPI registry and call it as each caller kind.
       Assert the result matches the matrix. A route added later is covered with no test change,
       and a route missing from the registry fails the test.
     - _Requirements: 2.6, 2.4, 2.5_
-  - [ ] 1.8 Add `budget/db.ts`: one write helper with the change counter and version checks _(M)_
+  - [x] 1.8 Add `budget/db.ts`: one write helper with the change counter and version checks _(M)_
     - `budgetBatch()` adds the `budgetRev` bump to every write batch. `updateVersioned()` runs
       `UPDATE … WHERE version = ?` and returns 409 with the current row and "[name] changed this
       since you opened it".
@@ -151,8 +151,8 @@ Release 2.
       it; no outgoing webhook is queued after a write.
     - _Requirements: 2.8, 2.9, 7.7, 17.1; design D13, D14_
 
-- [ ] 2. Grown-up sign-in on shared devices _(lane B)_
-  - [ ] 2.1 Add the Budget PIN: set, change and remove _(M)_
+- [x] 2. Grown-up sign-in on shared devices _(lane B)_
+  - [x] 2.1 Add the Budget PIN: set, change and remove _(M)_
     - Tests first:
       - `PUT /pin` and `DELETE /pin` work only from a `direct` caller, never inside a Budget
         session;
@@ -162,7 +162,7 @@ Release 2.
     - Add a `verifyPin` export beside `hashPin` in `quiet-pin.ts`, with no other change.
       Register the security event kinds in `security-events.ts`.
     - _Requirements: 2A.3, 2A.4, 2A.9_
-  - [ ] 2.2 Add Budget sessions: create, check, refresh and end _(M)_
+  - [x] 2.2 Add Budget sessions: create, check, refresh and end _(M)_
     - Tests first:
       - a session is refused on any other key (bound to the device);
       - it ends after 5 minutes idle, after 30 minutes in total, and after `DELETE /session`;
@@ -172,7 +172,7 @@ Release 2.
     - The guard accepts `X-Budget-Session` for `session-required` callers. Purge rows older
       than a day.
     - _Requirements: 2A.6, 2A.7, 2A.8; design D3_
-  - [ ] 2.3 Unlock with the PIN, with rate limits _(M)_
+  - [x] 2.3 Unlock with the PIN, with rate limits _(M)_
     - Tests first:
       - the 6th wrong try on one device within 15 minutes gets 429 with the wait time;
       - 21 wrong tries across devices are refused family-wide;
@@ -180,7 +180,7 @@ Release 2.
       - a `budget.opened` event on success;
       - a `denied` caller (a kid's tablet) is refused even with the right PIN.
     - _Requirements: 2A.2, 2A.5, 2A.9, 2.4_
-  - [ ] 2.4 Unlock with a passkey _(L)_
+  - [x] 2.4 Unlock with a passkey _(L)_
     - Tests first:
       - the options offer only grown-ups' passkeys (and passkeys with no owner);
       - a kid's passkey is refused;
@@ -190,15 +190,15 @@ Release 2.
     - Use `webauthn_challenges` with `kind = 'budget_challenge'`. Reuse the verification code in
       `passkeys.ts` without changing it.
     - _Requirements: 2A.2, 2A.6, 2A.9_
-  - [ ] 2.5 Prove a Budget session opens nothing else _(S)_
+  - [x] 2.5 Prove a Budget session opens nothing else _(S)_
     - Tests for the Appendix A sign-in scenarios:
       - a wall screen with an open Budget session is still refused a parent-only setting;
       - the wall screen's own sign-in can't reach budget data;
       - Leo's tablet is refused whatever happens elsewhere.
     - _Requirements: 2.4, 2A.6; Appendix A_
 
-- [ ] 3. Budget math and rules, pure and shared _(lane C; can start once 1.3 has landed)_
-  - [ ] 3.1 Implement `math.ts`: month view accounting _(L)_
+- [x] 3. Budget math and rules, pure and shared _(lane C; can start once 1.3 has landed)_
+  - [x] 3.1 Implement `math.ts`: month view accounting _(L)_
     - Tests first, one per rule in "Month view accounting", plus the Appendix A "Counting money"
       scenarios:
       - pending counts zero in every total and feeds only the pending line, whether it is
@@ -213,7 +213,7 @@ Release 2.
       - `budgetMonthOf()` uses the authorized date, then the date;
       - whole cents only.
     - _Requirements: 6.2, 6.3, 6.6, 6.7, 8.3, 8.4, 8.6, 9.1–9.4, 9.7, 9.8, 13.2–13.4; design D19_
-  - [ ] 3.2 Implement merchant rules in `classify.ts` _(M)_
+  - [x] 3.2 Implement merchant rules in `classify.ts` _(M)_
     - Tests first:
       - "is" and "contains", ignoring case, on merchant or description;
       - an optional account;
@@ -222,26 +222,26 @@ Release 2.
       - a refund from a merchant lands where its purchases do;
       - a disabled rule (archived category) never matches.
     - _Requirements: 11.1, 11.2, 11.3, 11.6, 11.7_
-  - [ ] 3.3 Implement split checks _(S)_
+  - [x] 3.3 Implement split checks _(S)_
     - Tests first:
       - parts must add up exactly, and the error gives the difference;
       - money out into an income category is refused;
       - a split may combine both;
       - parts may differ from the amount only on a row in review.
     - _Requirements: 10.3, 13.5; design D19_
-  - [ ] 3.4 Copy `math.ts` to `web/src/budget-math.ts` _(S)_
+  - [x] 3.4 Copy `math.ts` to `web/src/budget-math.ts` _(S)_
     - Add a test that fails when the two files differ, the same way `upkeep-rules.ts` is
       checked.
     - _Requirements: 8.3; design D15_
 
-- [ ] 4. Categories, plans and the month view API _(lane C; after 1 has landed)_
-  - [ ] 4.1 Add the starter list and `POST /setup` _(S)_
+- [x] 4. Categories, plans and the month view API _(lane C; after 1 has landed)_
+  - [x] 4.1 Add the starter list and `POST /setup` _(S)_
     - Tests first:
       - the starter list matches R7.1 exactly, with the names as `msg()` constants;
       - "start empty" creates only one income group;
       - running setup twice does nothing the second time.
     - _Requirements: 7.1, 7.3_
-  - [ ] 4.2 Add groups and categories: create, rename, reorder, move, emoji, archive, delete _(M)_
+  - [x] 4.2 Add groups and categories: create, rename, reorder, move, emoji, archive, delete _(M)_
     - Tests first:
       - deleting a category with no transactions or plans deletes it;
       - a used one is archived instead, and stays visible in past months;
@@ -250,12 +250,12 @@ Release 2.
       - archiving turns its rules off;
       - stale versions get 409.
     - _Requirements: 7.2–7.6, 11.6, 2.9_
-  - [ ] 4.3 Add the start month setting _(S)_
+  - [x] 4.3 Add the start month setting _(S)_
     - Tests first: it defaults to the month Budget was turned on; it can be at most one month
       earlier; months before it aren't offered.
     - Docs: `docs/settings/` (start month).
     - _Requirements: 7.7, 8.1_
-  - [ ] 4.4 Add the month view, start-a-month and plans _(L)_
+  - [x] 4.4 Add the month view, start-a-month and plans _(L)_
     - Tests first:
       - `GET /months/{m}` returns the 4 reads from one batch, with no decryption;
       - "Copy last month's plan" and "Start from zero";
@@ -265,15 +265,15 @@ Release 2.
       - a month with 1,000 transactions answers within the time limit.
     - _Requirements: 8.1–8.7, 9.1–9.6, 19.2, 19.5_
 
-- [ ] 5. Transactions and rules API _(lane D)_
-  - [ ] 5.1 Add manual transactions _(M)_
+- [x] 5. Transactions and rules API _(lane D)_
+  - [x] 5.1 Add manual transactions _(M)_
     - Tests first:
       - create, edit and delete a manual one, labeled "Added by hand", with "Added by" saved;
       - the description and note are sealed in the database (read the raw row);
       - an imported transaction can't be deleted (403);
       - the money in/out sign is stored the way Plaid stores it.
     - _Requirements: 14.1–14.3, 2.10, 18.2_
-  - [ ] 5.2 Add sorting: category, parts, Not in budget, note, month, back to Uncategorized _(L)_
+  - [x] 5.2 Add sorting: category, parts, Not in budget, note, month, back to Uncategorized _(L)_
     - Tests first:
       - one category counts the whole amount;
       - parts must add up (3.3);
@@ -287,7 +287,7 @@ Release 2.
       - a stale version gets 409;
       - the row is recorded as sorted by a person.
     - _Requirements: 10.2–10.6, 10.8, 6.4, 6.7, 9.7, 2.9_
-  - [ ] 5.3 Add the transaction list and search _(M)_
+  - [x] 5.3 Add the transaction list and search _(M)_
     - Tests first:
       - newest first, in pages of 50;
       - filters for Uncategorized, Needs review, Pending, account and category;
@@ -295,7 +295,7 @@ Release 2.
       - no unencrypted copy is written anywhere (check the raw tables after a search);
       - a `denied` caller can't search.
     - _Requirements: 10.1, 18.2_
-  - [ ] 5.4 Add merchant rules and "Always put X in Y" _(M)_
+  - [x] 5.4 Add merchant rules and "Always put X in Y" _(M)_
     - Tests first:
       - create, edit, reorder and delete, with the pattern sealed;
       - the preview count matches what apply changes: rows still Uncategorized, plus rows this
@@ -304,7 +304,7 @@ Release 2.
       - hit counts and the last-hit time;
       - `makeRule` on a sort creates the rule.
     - _Requirements: 11.1–11.5, 10.7, 2.10_
-  - [ ] 5.5 Add the privacy tests for Release 1 _(M)_
+  - [x] 5.5 Add the privacy tests for Release 1 _(M)_
     - Tests:
       - no outgoing webhook after each kind of Budget write;
       - a log sentinel: a merchant name, amount and note never reach any log (the pattern in
@@ -315,8 +315,8 @@ Release 2.
       - error answers carry no internals.
     - _Requirements: 17.1–17.3, 17.5, 17.6_
 
-- [ ] 6. The Budget screen _(lane E; built on the mock first)_
-  - [ ] 6.1 Add the API module and the demo mock _(M)_
+- [x] 6. The Budget screen _(lane E; built on the mock first)_
+  - [x] 6.1 Add the API module and the demo mock _(M)_
     - `budget-api.ts` calls through `req` (exported from `api.ts` as `request`), adds
       `X-Budget-Session`, and turns 409 and 401 `locked` into typed errors.
     - `mock-budget.ts` holds demo data for "Our Family" (Alex, Sam, Maya, Leo), covering
@@ -324,7 +324,7 @@ Release 2.
       `api.ts` mock.
     - Tests first: the `CACHEABLE` pattern doesn't match `api/budget`; the error mapping.
     - _Requirements: 17.4, 21.3, 2.9, 2A.8_
-  - [ ] 6.2 Add navigation, the lazy screen and the access hint _(M)_
+  - [x] 6.2 Add navigation, the lazy screen and the access hint _(M)_
     - `App.tsx`: nav item, lazy loader, route, `featureRedirect`. `icons.tsx`: a wallet icon and
       a lock icon if missing. Add Budget to `screen-loading.test.ts`.
     - `budgetAccessHint()` in `budget.ts`, tests first:
@@ -334,14 +334,14 @@ Release 2.
       - a full-access sign-in with no owner → the hint "Set whose device this is to open Budget
         directly", with a link to that setting.
     - _Requirements: 1.2, 1.3, 1.5, 2A.1, 2.2, 20.7; design D4_
-  - [ ] 6.3 Add the lock screen and the in-memory session _(M)_
+  - [x] 6.3 Add the lock screen and the in-memory session _(M)_
     - `budget-session.ts`: the token lives in a module variable only; a 5-minute idle timer on
       taps and keys; a 30-minute cap; ends on `SAVER_START_EVENT`, the Night screen, leaving
       the screen or the page being hidden for 5 minutes. Tests for the timers with a fake clock.
     - `BudgetLock.tsx`: PIN pad (44px keys), a passkey button, the wait message, "Lock now". A
       401 `locked` clears every amount from the screen at once.
     - _Requirements: 2A.2, 2A.5, 2A.7, 2A.8, 20.2_
-  - [ ] 6.4 Add the Plan tab _(L)_
+  - [x] 6.4 Add the Plan tab _(L)_
     - `BudgetPlan.tsx`: month switcher; "Left to budget" banner with its three states in words;
       groups with planned, spent and remaining and a progress bar; "[amount] over" and
       "[amount] back"; the "$40.00 pending" line; income planned vs received; the "To sort: n"
@@ -349,7 +349,7 @@ Release 2.
     - "Left to budget" updates as a plan changes, using `budget-math.ts`.
     - Check by eye at every size, in light and dark.
     - _Requirements: 8.1–8.6, 9.1–9.6, 6.3, 13.3, 20.1, 20.6_
-  - [ ] 6.5 Add the Transactions tab, the sort sheet and adding by hand _(L)_
+  - [x] 6.5 Add the Transactions tab, the sort sheet and adding by hand _(L)_
     - `BudgetTransactions.tsx`: list, filters, search, "Pending", "Needs review", "Added by
       hand" and "Added by [name]" labels in words.
     - `BudgetSortSheet.tsx`:
@@ -366,23 +366,23 @@ Release 2.
       `Delete “[description]”?`.
     - Tests for `budget.ts` helpers: recent categories, labels.
     - _Requirements: 10.1–10.8, 6.1, 6.4, 6.7, 12.4, 14.1–14.2, 2.9, 2.10, 20.3_
-  - [ ] 6.6 Add the category and rule editors _(M)_
+  - [x] 6.6 Add the category and rule editors _(M)_
     - `BudgetCategories.tsx`: starter setup choice, groups, reorder, move, emoji, archive and
       delete (dialog `Delete “[name]”?`).
     - `BudgetRules.tsx`: list with hit counts, an editor sheet, reorder, "Will change n
       transactions" before applying, and rules that need a new category.
     - _Requirements: 7.1–7.6, 11.1, 11.4–11.6_
-  - [ ] 6.7 Add the Budget section in Settings _(S)_
+  - [x] 6.7 Add the Budget section in Settings _(S)_
     - `BudgetSettingsSection.tsx`, imported into `Settings.tsx` with one line, the way
       `CommunityCalendars` is: the start month, and the Budget PIN (shown only on a grown-up's
       own device).
     - Docs: `docs/settings/`.
     - _Requirements: 7.7, 2A.3_
-  - [ ] 6.8 Refresh live from the other grown-up's changes _(S)_
+  - [x] 6.8 Refresh live from the other grown-up's changes _(S)_
     - Poll `/rev` every 20 s while the screen is open and reload the open tab when it changes.
       Stop when the screen is closed or locked. Test the polling logic with a fake clock.
     - _Requirements: 2.8; design D14_
-  - [ ] 6.9 Connect the screen to the real server and finish Release 1 _(M)_
+  - [x] 6.9 Connect the screen to the real server and finish Release 1 _(M)_
     - Run the non-mock build against a local server with each lane's routes. Fix the
       differences between the mock and the server.
     - Docs: `docs/using/budget.md` (planning, sorting, rules, the kitchen-screen sign-in);
@@ -392,8 +392,8 @@ Release 2.
 
 ## Release 2: Bank import
 
-- [ ] 7. Plaid client and scheduling _(lane F)_
-  - [ ] 7.1 Add `budget/plaid.ts`, the Plaid client _(M)_
+- [x] 7. Plaid client and scheduling _(lane F)_
+  - [x] 7.1 Add `budget/plaid.ts`, the Plaid client _(M)_
     - Tests first, with `fetch` stubbed by recorded-shape fixtures:
       - only the host for `PLAID_ENV` is ever called;
       - a 15 s timeout;
@@ -401,7 +401,7 @@ Release 2.
       - no secret or token appears in an error or a log;
       - a connection made in sandbox is refused in production.
     - _Requirements: 18.4, 18.8, 18.9, 17.5_
-  - [ ] 7.2 Add the env settings and the Budget schedule _(M)_
+  - [x] 7.2 Add the env settings and the Budget schedule _(M)_
     - `env.ts`: `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`, `BUDGET_CONNECTION_LIMIT`,
       `BUDGET_SYNC_PAGE_SIZE`, `BUDGET_WEBHOOKS`.
     - `wrangler.toml`: a second cron `*/2 * * * *`. `worker.ts`: dispatch on `event.cron`.
@@ -411,13 +411,13 @@ Release 2.
       off.
     - Docs: `docs/self-hosting/configuration.md` and `cloudflare.md` (secrets, the second cron).
     - _Requirements: 5.1, 1.4, 19.1, 19.3; design D5_
-  - [ ] 7.3 Add an optional Plaid sandbox contract test _(S)_
+  - [x] 7.3 Add an optional Plaid sandbox contract test _(S)_
     - Runs only with `PLAID_SANDBOX_TESTS=1`, never in CI: create a link token, finish with
       `user_good`, then sync one page.
     - _Requirements: 3.1, 5.4_
 
-- [ ] 8. Connecting banks _(lane F)_
-  - [ ] 8.1 Start a connection with Hosted Link _(M)_
+- [x] 8. Connecting banks _(lane F)_
+  - [x] 8.1 Start a connection with Hosted Link _(M)_
     - Tests first:
       - `POST /connect` asks only for transactions (read-only), with `days_requested` per D20
         (at least 30) and `hosted_link: {}`;
@@ -428,11 +428,11 @@ Release 2.
       - rate-limited;
       - refused without `ENCRYPTION_KEY`.
     - _Requirements: 3.1, 3.2, 3.9–3.11, 18.3, 18.6, 18.7; design D1, D20_
-  - [ ] 8.2 List the banks already connected before Plaid opens _(S)_
+  - [x] 8.2 List the banks already connected before Plaid opens _(S)_
     - Tests first: `GET /connections` returns each bank's name and its accounts' names and last
       4 digits, with status and "Added by". No token, no Plaid id.
     - _Requirements: 3.8, 2.10, 18.1; design D12_
-  - [ ] 8.3 Finish a connection _(L)_
+  - [x] 8.3 Finish a connection _(L)_
     - Tests first for `POST /connect/{linkId}/check`:
       - still waiting;
       - exited → nothing saved, "Your bank wasn't connected.";
@@ -443,7 +443,7 @@ Release 2.
       - a different grown-up's or device's result is refused.
     - `PATCH /accounts/{id}`: the budget-account switch and renaming.
     - _Requirements: 3.3–3.7, 18.1; design D1_
-  - [ ] 8.4 Remove a duplicate bank at once _(M)_
+  - [x] 8.4 Remove a duplicate bank at once _(M)_
     - Tests first:
       - a new connection with the same institution and the same account types and last 4
         digits as an existing one is removed at Plaid, and its token is wiped;
@@ -451,24 +451,24 @@ Release 2.
       - the answer says it was a duplicate and that the slot isn't given back;
       - the slot counter stays up.
     - _Requirements: 3.8, 3.9; design D12_
-  - [ ] 8.5 Match new accounts to disconnected ones _(M)_
+  - [x] 8.5 Match new accounts to disconnected ones _(M)_
     - Tests first:
       - exactly one disconnected account with the same bank, type and last 4 digits → attached,
         and the answer says so;
       - none or several → `needs_match`, and nothing is imported until `POST /match`;
       - "A new account" creates one.
     - _Requirements: 3.8a, 15.6_
-  - [ ] 8.6 Reconnect a bank that needs sign-in again _(M)_
+  - [x] 8.6 Reconnect a bank that needs sign-in again _(M)_
     - Tests first: update mode reuses the connection; no slot is used; importing resumes from
       the saved cursor; changed accounts are matched as in 8.5.
     - _Requirements: 4.2, 4.3_
-  - [ ] 8.7 Handle a server with no Plaid keys _(S)_
+  - [x] 8.7 Handle a server with no Plaid keys _(S)_
     - Tests first: `/settings` says bank connections are unavailable; `/connect` is refused
       with the plain message; manual transactions still work.
     - _Requirements: 3.12_
 
-- [ ] 9. Importing transactions _(lane G)_
-  - [ ] 9.1 Apply one page of changes, as pure code (`budget/apply.ts`) _(L)_
+- [x] 9. Importing transactions _(lane G)_
+  - [x] 9.1 Apply one page of changes, as pure code (`budget/apply.ts`) _(L)_
     - Tests first, from the design's "Applying one page" steps 1–7 and the accounting cases:
       - a pending row sorted into one category, into parts and into Not in budget, each posting
         with the same and a different amount, with `removed` and `added` on the same page and
@@ -484,7 +484,7 @@ Release 2.
       - rules apply to new, unsorted rows only;
       - every update carries the version check, so a person's edit wins.
     - _Requirements: 5.4–5.6, 5.8, 5.9, 6.5–6.9, 10.6, 11.2, 11.3; design D9, D10, D19, D20_
-  - [ ] 9.2 Match transfers and card payments, as pure code (`budget/transfers.ts`) _(M)_
+  - [x] 9.2 Match transfers and card payments, as pure code (`budget/transfers.ts`) _(M)_
     - Tests first:
       - a hinted pair within 5 days is matched as "Card payment" or "Transfer";
       - money arriving on a credit card counts as a hint;
@@ -494,7 +494,7 @@ Release 2.
       - `excluded` is set only for a matched pair;
       - no category total changes because of a match.
     - _Requirements: 12.1–12.4, 12.7, 12.8; design D11_
-  - [ ] 9.3 Run one import page per scheduled run (`budget/sync.ts`) _(L)_
+  - [x] 9.3 Run one import page per scheduled run (`budget/sync.ts`) _(L)_
     - Tests first, with fixtures:
       - claim one due connection (a second claim at the same time gets nothing);
       - read the context in one batch;
@@ -506,7 +506,7 @@ Release 2.
     - A CPU benchmark test for one page of 50 under Node, with a limit that stands in for
       Workers' 10 ms.
     - _Requirements: 5.1, 5.4, 5.10, 5.11, 19.1, 19.2; design D7, D9, Risk 1, Risk 4_
-  - [ ] 9.4 Track connection health _(M)_
+  - [x] 9.4 Track connection health _(M)_
     - Tests first, for each arrow in the status diagram:
       - errors that need the grown-up → "Needs you to sign in again";
       - gone → "Bank access removed";
@@ -514,11 +514,11 @@ Release 2.
       - the next success → back to up to date;
       - `PENDING_DISCONNECT` shows Reconnect.
     - _Requirements: 4.1, 4.2, 4.4, 19.6_
-  - [ ] 9.5 Add "Refresh" _(S)_
+  - [x] 9.5 Add "Refresh" _(S)_
     - Tests first: runs one page now; once per connection every 15 minutes; says when it last
       checked; rate-limited.
     - _Requirements: 5.3, 18.6_
-  - [ ] 9.6 Receive Plaid webhooks safely _(M)_
+  - [x] 9.6 Receive Plaid webhooks safely _(M)_
     - Tests first, with JWTs signed by a test P-256 key:
       - a valid one only marks the connection due or updates its status;
       - a bad signature, a wrong body hash, an `iat` older than 5 minutes or an `alg` other
@@ -528,11 +528,11 @@ Release 2.
       - rate-limited.
     - `auth.ts`: add the webhook path to `PUBLIC_PATH`.
     - _Requirements: 5.2, 18.5, 18.6_
-  - [ ] 9.7 Undo a match, and count savings transfers when chosen _(S)_
+  - [x] 9.7 Undo a match, and count savings transfers when chosen _(S)_
     - Tests first: `POST /transactions/{id}/unlink` returns both sides to Uncategorized; a
       transfer into savings can be put in a spending category and then counts.
     - _Requirements: 12.5, 12.6_
-  - [ ] 9.8 Disconnect a bank _(M)_
+  - [x] 9.8 Disconnect a bank _(M)_
     - Tests first:
       - the token is wiped and importing stops;
       - transactions stay as "disconnected" unless deleting them was chosen;
@@ -541,8 +541,8 @@ Release 2.
       - the slot counter isn't lowered.
     - _Requirements: 4.5, 4.6, 4.7, 3.9_
 
-- [ ] 10. Bank connections on screen _(lane H)_
-  - [ ] 10.1 Add the Accounts tab _(L)_
+- [x] 10. Bank connections on screen _(lane H)_
+  - [x] 10.1 Add the Accounts tab _(L)_
     - `BudgetAccounts.tsx`:
       - each connection with a status chip in words, accounts with last 4 digits, the
         budget-account switch, "Added by", and "Last updated";
@@ -559,12 +559,12 @@ Release 2.
     - Add the Release 2 mock flows to `mock-budget.ts`.
     - Check by eye at every size, in light and dark.
     - _Requirements: 3.1, 3.3–3.12, 4.1–4.7, 5.3, 19.6, 20.1, 20.6_
-  - [ ] 10.2 Show imported rows correctly on the Plan and Transactions tabs _(M)_
+  - [x] 10.2 Show imported rows correctly on the Plan and Transactions tabs _(M)_
     - "Importing…" on a connection; the "Pending" label; "Transfer" and "Card payment" labels
       on matched pairs, with "Undo match"; the transfer hint; "Reconnect" on the Budget screen
       when a bank needs it.
     - _Requirements: 6.1, 5.10, 4.2, 12.5, 12.8_
-  - [ ] 10.3 Write the bank docs _(S)_
+  - [x] 10.3 Write the bank docs _(S)_
     - `docs/using/budget.md`: connecting Chase and Wells Fargo, the 10-connection limit and what
       uses a slot, pending charges, transfers. `docs/self-hosting/`: Plaid keys, sandbox vs
       production, webhooks. Update the `FORK.md` list.
@@ -572,8 +572,8 @@ Release 2.
 
 ## Release 3: Backup and hardening
 
-- [ ] 11. Export, delete all and final checks _(lane I)_
-  - [ ] 11.1 Add Budget to the family export and import _(L)_
+- [x] 11. Export, delete all and final checks _(lane I)_
+  - [x] 11.1 Add Budget to the family export and import _(L)_
     - `budget/export.ts`, with two calls and the section names added to `data.ts`.
     - Tests first:
       - the export holds the groups, categories, plans, rules, accounts, transactions with
@@ -585,11 +585,11 @@ Release 2.
     - The export screen warns that the file holds bank transactions.
     - Docs: `docs/your-data/export-import.md`.
     - _Requirements: 15.1–15.5, 15.7, 15.8_
-  - [ ] 11.2 Reconnect after a restore without duplicates _(M)_
+  - [x] 11.2 Reconnect after a restore without duplicates _(M)_
     - Tests first: a reconnected bank's transactions adopt the restored rows with the same
       date, amount and `details_mac`, keeping their parts and notes; nothing is doubled.
     - _Requirements: 15.6, 3.8a_
-  - [ ] 11.3 Add "Delete all budget data" _(M)_
+  - [x] 11.3 Add "Delete all budget data" _(M)_
     - Tests first:
       - `DELETE /api/budget` removes every connection at Plaid (best effort), wipes every token,
         and deletes all Budget rows and settings except the slot counter;
@@ -598,7 +598,7 @@ Release 2.
     - UI: in the Budget settings danger zone, with the dialog `Delete all budget data?`.
     - Docs: `docs/your-data/deleting-everything.md`.
     - _Requirements: 16.1–16.4; design D8_
-  - [ ] 11.4 Harden and finish _(M)_
+  - [x] 11.4 Harden and finish _(M)_
     - Extend the privacy tests (5.5) to imported data, share links and weekly planning.
     - Purge expired link sessions, Budget sessions and old tombstones on the Budget schedule.
     - A daily-quota test: a typical month of 4 connections and 300 transactions stays far

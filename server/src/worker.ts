@@ -23,10 +23,11 @@ export default {
   async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     return get(env).fetch(request, ctx);
   },
-  async scheduled(_event: ScheduledEvent, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
+  async scheduled(event: ScheduledEvent, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
     // Cron runs every 5 min (wrangler.toml); syncDue self-throttles per calendar against
     // syncIntervalMinutes, so the more frequent tick only adds a cheap "anything due?" query, not
     // more actual syncing. Notifications run on every tick - they need the finer cadence.
-    ctx.waitUntil(get(env).scheduled(undefined, ctx));
+    // The second cron (*/2, see wrangler.toml) is Budget's bank import; cron() picks the tick.
+    ctx.waitUntil(get(env).cron(event.cron, undefined, ctx));
   },
 };

@@ -1,0 +1,150 @@
+/* Budget (Budget.tsx and its parts). Pages, headings, sheets, chips and buttons come from the shared
+   styles; this adds the plan cards, the PIN pad and the transaction rows. Over, pending and review
+   are always words and shapes as well as color. */
+.budget-view { box-sizing: border-box; width: 100%; min-width: 0; max-width: 1100px; margin-inline: auto; }
+.budget-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.budget-head-actions .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.budget-head-actions .btn svg { width: 18px; height: 18px; }
+.budget-tabs { margin-bottom: 12px; }
+.budget-month { display: flex; align-items: center; gap: var(--gap, 12px); margin: 8px 0 12px; }
+.budget-month strong { min-width: 9em; text-align: center; }
+.budget-month .btn { flex: none; }
+
+/* Left to budget */
+.budget-left { display: flex; flex-direction: row; align-items: center; text-align: left; gap: 14px; padding: 14px 16px; border-left: 6px solid var(--accent); margin-bottom: 12px; }
+.budget-left > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.budget-left-text { font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+.budget-left-icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; background: var(--bg-alt); border: 2px solid var(--accent); }
+.budget-left.is-zero { border-left-color: var(--success); }
+.budget-left.is-zero .budget-left-icon { border-color: var(--success); }
+.budget-left.is-over { border-left-color: var(--danger); }
+.budget-left.is-over .budget-left-icon { border-color: var(--danger); color: var(--danger); }
+.budget-sort-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.budget-sort-row .btn { flex: none; }
+.budget-pending { flex: none; }
+
+/* Groups and categories */
+.budget-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--gap, 12px); align-items: start; }
+.budget-group { padding: 12px 14px 8px; }
+.budget-group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 4px; }
+.budget-group-head h2 { margin: 0; font-size: 1.0625rem; }
+.budget-group-total { color: var(--text-dim); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.budget-cats, .budget-tx-list, .budget-rule-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.budget-cats li + li { border-top: 1px solid var(--border); }
+.budget-cat { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name status" "bar bar" "plan plan"; gap: 4px 12px; width: 100%; min-height: 44px; padding: 10px 2px; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+.budget-cat-name { grid-area: name; font-weight: 800; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.budget-cat-status { grid-area: status; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+.budget-cat-status.is-over { color: var(--danger); }
+.budget-cat-status.is-over::before { content: '▲ '; }
+.budget-cat-status.is-back::before { content: '↩ '; }
+.budget-cat-plan { grid-area: plan; color: var(--text-dim); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.budget-bar { grid-area: bar; display: block; height: 10px; border-radius: 999px; background: var(--bg-alt); overflow: hidden; border: 1px solid var(--border); }
+.budget-bar i { display: block; height: 100%; background: var(--accent); }
+.budget-cat.is-over .budget-bar i { background: repeating-linear-gradient(135deg, var(--danger) 0 6px, color-mix(in srgb, var(--danger) 55%, var(--card)) 6px 12px); }
+.budget-start { display: grid; gap: 10px; justify-items: center; }
+.budget-start-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.budget-start-actions .btn { flex: none; }
+.budget-setup { max-width: 560px; margin: 24px auto; display: grid; gap: 12px; justify-items: center; }
+
+/* Transactions */
+.budget-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.budget-tools .budget-search { flex: 1 1 14em; min-width: 0; }
+.budget-tools .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.budget-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: 0 12px; }
+.budget-tx-list { gap: 6px; margin-top: 8px; }
+.budget-tx { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); color: inherit; font: inherit; text-align: left; }
+.budget-tx.is-pending { border-style: dashed; }
+.budget-tx-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.budget-tx-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.budget-tx-sub { color: var(--text-dim); font-size: 0.8125rem; }
+.budget-tx-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.budget-tx-badges:empty { display: none; }
+.budget-tx-amount { flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
+.budget-tx-amount.is-in { color: var(--success); }
+.budget-more { margin: 12px auto 0; display: block; flex: none; }
+
+/* The sort sheet */
+.budget-sheet-head { display: grid; gap: 6px; margin-bottom: 8px; }
+.budget-amount { font-size: 1.75rem; font-variant-numeric: tabular-nums; }
+.budget-notice { background: var(--bg-alt); border-left: 6px solid var(--accent); border-radius: var(--radius-sm); padding: 10px 12px; margin: 10px 0; display: grid; gap: 6px; }
+.budget-notice p { margin: 0; }
+.budget-notice .btn { flex: none; justify-self: start; }
+.budget-sort { margin: 14px 0; display: grid; gap: 8px; }
+.budget-sort h3 { margin: 0; font-size: 0.9375rem; }
+.budget-check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.budget-check input { width: 24px; height: 24px; flex: none; }
+.budget-parts { display: grid; gap: 8px; }
+.budget-part { display: grid; grid-template-columns: minmax(0, 1fr) 7em auto; gap: 8px; align-items: center; }
+.budget-add-part { flex: none; justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
+.budget-diff { margin: 0; font-weight: 800; }
+.budget-diff:not(.is-even)::before { content: '△ '; }
+.budget-diff.is-even::before { content: '✓ '; }
+
+/* Editors */
+.budget-edit { display: grid; gap: 14px; }
+.budget-edit-group { background: var(--bg-alt); border-radius: var(--radius-sm); padding: 8px 10px; display: grid; gap: 4px; }
+.budget-edit-head, .budget-edit-row { display: flex; align-items: center; gap: 8px; }
+.budget-edit-name { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-height: 44px; background: none; border: 0; padding: 0 4px; color: inherit; font: inherit; text-align: left; }
+.budget-edit ul { list-style: none; margin: 0; padding: 0; }
+.budget-edit-row { border-top: 1px solid var(--border); }
+.budget-add-cat { flex: none; justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
+.budget-move { display: inline-flex; flex: none; }
+.budget-rule { display: flex; align-items: center; gap: 4px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 8px; }
+.budget-rule-list { gap: 6px; }
+.budget-rule-main { flex: 1; min-width: 0; display: grid; gap: 2px; min-height: 56px; padding: 6px 4px; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+
+/* The lock screen and PIN pad */
+.budget-lock-view { display: grid; place-items: start center; }
+.budget-lock { width: min(100%, 420px); margin-top: 24px; padding: 24px 20px; display: grid; justify-items: center; gap: 10px; text-align: center; }
+.budget-lock h1 { margin: 0; font-size: 1.5rem; }
+.budget-lock-icon { width: 40px; height: 40px; }
+.budget-pin-dots { display: flex; gap: 12px; min-height: 18px; }
+.budget-pin-dots span { width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
+@media (prefers-reduced-motion: no-preference) { .budget-pin-shake { animation: kw-nudge 0.35s ease 2; } }
+.budget-pin-message { min-height: 1.4em; font-weight: 700; }
+.budget-pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 12px; }
+.budget-key { width: 72px; height: 72px; border-radius: 50%; border: 2px solid var(--border); background: var(--bg-alt); color: var(--text); font: inherit; font-size: 1.5rem; font-weight: 800; }
+.budget-key:disabled { opacity: 0.5; }
+.budget-passkey { flex: none; }
+@media (max-height: 560px) { .budget-pad { grid-template-columns: repeat(3, 56px); gap: 8px; } .budget-key { width: 56px; height: 56px; font-size: 1.25rem; } }
+
+/* Accounts (BudgetAccounts.tsx): connections, their accounts and the connect sheet. A status is always
+   words; the shapes before it are extra, never the only signal. Every control is a .btn, a switch or a
+   .link-btn, so the shared pointer and hover rules already cover them. */
+.budget-accounts { display: grid; gap: 12px; }
+.budget-bank-top { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
+.budget-bank-top .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.budget-bank-slots { display: grid; gap: 6px; flex: 1 1 16em; min-width: 0; }
+.budget-banks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--gap, 12px); align-items: start; }
+.budget-bank { padding: 12px 14px; display: grid; gap: 6px; }
+.budget-bank-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.budget-bank-head h2 { margin: 0; font-size: 1.0625rem; }
+.budget-bank-help, .budget-bank-meta { margin: 0; }
+.budget-status::before { content: '✓ '; }
+.budget-status.is-importing::before { content: '… '; }
+.budget-status.is-disconnected::before { content: '⛔ '; }
+.budget-status.is-attention { border-color: var(--danger); }
+.budget-status.is-attention::before { content: '▲ '; color: var(--danger); }
+.budget-accounts-list { list-style: none; margin: 0; padding: 0; }
+.budget-accounts-list li + li { border-top: 1px solid var(--border); }
+.budget-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 56px; padding: 6px 0; }
+.budget-account-name { display: grid; gap: 2px; flex: 1 1 11em; min-width: 0; }
+.budget-account .toggle-row { flex: none; gap: 10px; }
+.budget-bank-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.budget-bank-actions .btn { flex: none; }
+.budget-bank-banner { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.budget-bank-banner .btn { justify-self: end; }
+.budget-connected-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.budget-connected-list li { display: grid; gap: 2px; }
+.budget-waiting { display: grid; gap: 10px; justify-items: start; }
+.budget-open-bank { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.budget-match { display: grid; gap: 4px; }
+@media (max-width: 480px) { .budget-bank-banner { grid-template-columns: 1fr; } .budget-bank-banner .btn { justify-self: start; } }
+
+/* Hover and pointer: only with a mouse, and the clickable parts show a pointer (shared rules in styles.css). */
+:where(.budget-cat, .budget-tx, .budget-rule-main, .budget-edit-name, .budget-key) { cursor: pointer; }
+@media (hover: hover) and (pointer: fine) {
+  .budget-tx:not(:disabled):hover, .budget-key:not(:disabled):hover { border-color: var(--accent); }
+  .budget-cat:hover, .budget-rule-main:hover, .budget-edit-name:hover { background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 0 0); }
+}
+@media (max-width: 480px) { .budget-part { grid-template-columns: minmax(0, 1fr) 6em auto; } }

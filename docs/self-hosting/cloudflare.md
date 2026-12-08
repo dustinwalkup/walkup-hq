@@ -18,13 +18,15 @@ If a very large ICS feed hits the CPU limit, move to **Workers Paid** ($5/month,
 
 ```toml
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["*/5 * * * *", "*/2 * * * *"]
 ```
 
 Each run does both jobs:
 
 * **Sync**: calendars older than `SYNC_INTERVAL_MINUTES` (default 10), stalest first, stopping after about 20 s.
 * **Notifications**: reminders, daily summaries and chore nudges. That's why the cron runs every 5 minutes: reminders shouldn't wait for the slower sync interval.
+
+The second cron, every 2 minutes, belongs to Budget's bank import (a fork-only feature). Each run imports one page for one bank connection that is due, so it stays inside the free plan's CPU limit, and it does nothing while Budget is off or no Plaid keys are set. Add the keys with `wrangler secret put PLAID_CLIENT_ID` and `wrangler secret put PLAID_SECRET` (bank access is stored sealed with `ENCRYPTION_KEY`, which must be set too); `PLAID_ENV` (`sandbox` or `production`) and the other `BUDGET_*` settings are plain `[vars]`. See [Budget bank connections](configuration.md#budget-bank-connections-plaid).
 
 ## Placement
 

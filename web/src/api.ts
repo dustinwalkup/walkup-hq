@@ -313,6 +313,10 @@ async function send<T>(path: string, opts: RequestInit & { useAdmin?: boolean })
     const { mockPollRequest } = await import('./mock-polls.ts')
     return mockPollRequest(path, opts) as Promise<T>
   }
+  if (MOCK && /^api\/budget([/?]|$)/.test(path)) {
+    const { mockBudgetRequest } = await import('./mock-budget.ts')
+    return mockBudgetRequest(path, opts) as Promise<T>
+  }
   const { useAdmin, ...init } = opts
   const key = useAdmin ? (getAdminKey() ?? getKey()) : getKey()
   let res: Response
@@ -334,18 +338,22 @@ async function send<T>(path: string, opts: RequestInit & { useAdmin?: boolean })
   setOffline(false)
   if (!res.ok) {
     let msg = res.statusText
+    let body: unknown
     // Most routes send SPEC's { error: string }, but zod validation failures come back as
     // { error: { name, message } } — handle both so the UI never toasts "[object Object]".
     try {
-      const err = (await res.json()).error
+      body = await res.json()
+      const err = (body as { error?: string | { message?: string } }).error
       msg = typeof err === 'string' ? err : err?.message ?? msg
     } catch { /* ignore */ }
-    throw new ApiError(res.status, failureMessage(res.status, msg))
+    throw new ApiError(res.status, failureMessage(res.status, msg), body)
   }
   if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
 }
 
+/** Budget (budget-api.ts) calls through this, never `get`: its answers must stay out of the offline cache (CACHEABLE). */
+export { req as request }
 const get = <T,>(path: string, useAdmin?: boolean) => (!useAdmin && getKey() && CACHEABLE.test(path) ? cachedGet<T>(path) : req<T>(path, { useAdmin }))
 const post = <T,>(path: string, body?: unknown, useAdmin?: boolean) => req<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), useAdmin })
 const patch = <T,>(path: string, body: unknown, useAdmin?: boolean) => req<T>(path, { method: 'PATCH', body: JSON.stringify(body), useAdmin })

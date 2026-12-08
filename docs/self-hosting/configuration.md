@@ -32,6 +32,11 @@ Kinwall is configured with environment variables. On Docker and Node they're pro
 | `PLUGINS_CATALOG_ONLY` | — | `1` allows only reviewed plugins: no other repositories and no uploads. |
 | `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | — | Direct Android FCM alerts; all three plus the canonical public URL are required. See [below](#android-push-fcm). |
 | `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY`, `APNS_BUNDLE_ID`, `APNS_SANDBOX` | — | Apple push for native alerts and the iPhone app's Live Activities. See [below](#live-activities-apple-push). |
+| `PLAID_CLIENT_ID`, `PLAID_SECRET` | — | Budget's bank connections (a fork-only feature). Your own [Plaid](https://plaid.com) keys, kept as deployment secrets (`wrangler secret put`), never in the database, the export or the logs. Without them Budget still works with transactions added by hand, and bank connections show as unavailable. See [Budget bank connections](#budget-bank-connections-plaid). |
+| `PLAID_ENV` | `sandbox` | `sandbox` (test banks, no real money) or `production`. It picks the one Plaid host Kinwall will call. A bank connected in one environment is never used in the other. Any other value counts as "not set up". |
+| `BUDGET_CONNECTION_LIMIT` | `10` | How many bank connections the family may ever create. Removed ones still count, as they do on Plaid's Trial plan. |
+| `BUDGET_SYNC_PAGE_SIZE` | `50` (`250` on Docker and Node) | Transactions imported per page, at most 500. Small on Workers to stay inside the free plan's CPU limit. |
+| `BUDGET_WEBHOOKS` | on when `PUBLIC_URL` is `https://` and not this machine | `1` or `0`. Whether Plaid is sent a webhook address, so new transactions arrive within minutes. Without it, imports follow the schedule and **Refresh**. |
 | `PORT` | `8080` | Docker/Node only. |
 | `DATA_DIR` | `./data` (`/data` in the image and the Home Assistant add-on) | Docker/Node only. Holds `kinwall.sqlite` and `encryption.key`. |
 | `TZ` | system | Docker/Node: the fallback timezone until the household sets one. |
@@ -142,6 +147,19 @@ Apple only accepts HTTP/2. Docker and Node send with Node's HTTP/2 client. A dep
 ### Todoist, Google Tasks and Microsoft To Do
 
 [To-do apps](../using/todo-apps.md) need no variables of their own. Todoist uses each family's own API token, kept encrypted with `ENCRYPTION_KEY`. Google Tasks uses the Google client (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` or the UI) with the **Google Tasks API** enabled and the `https://www.googleapis.com/auth/tasks` scope on its consent screen ([Google](../calendars/google.md#google-tasks)). Microsoft To Do uses the Microsoft app with the delegated `Tasks.ReadWrite` permission added ([Microsoft](../calendars/microsoft.md#microsoft-to-do)). Lists sync on the calendar sync interval (`SYNC_INTERVAL_MINUTES`) and a few seconds after a change in Kinwall.
+
+### Budget bank connections (Plaid)
+
+Budget (a fork-only feature, off until a grown-up turns it on) imports transactions through Plaid's Hosted Link, so Kinwall never sees bank passwords and its Content Security Policy is unchanged.
+
+1. Create a Plaid account and put the **sandbox** keys in `PLAID_CLIENT_ID` and `PLAID_SECRET` first. On Workers use `wrangler secret put PLAID_CLIENT_ID` and `wrangler secret put PLAID_SECRET`; for local development use `server/.dev.vars` (gitignored). Leave `PLAID_ENV` unset (or `sandbox`) while you try it with Plaid's test banks (user `user_good`).
+2. For real banks, switch to your **production** keys and set `PLAID_ENV=production`. Sandbox and production connections are kept apart: after switching, connect the banks again.
+3. `ENCRYPTION_KEY` is required: the bank access token is stored sealed with it, and connecting a bank is refused without it.
+4. Plaid's Trial plan allows 10 production connections ever, and removing one doesn't give the slot back. Budget counts every connection it has made (`BUDGET_CONNECTION_LIMIT`).
+5. **Webhooks** need Plaid to reach `PUBLIC_URL`. On a server that can't be reached from the internet (a typical Docker setup), set `BUDGET_WEBHOOKS=0`: imports then run every 6 hours, on **Refresh**, and a minute after a connection finishes. Behind a public `https://` address they are on by default.
+6. **The schedule.** Imports run one page per tick: a 2-minute cron on Workers (see [Cloudflare](cloudflare.md#cron)), a 60-second interval on Docker and Node. A tick does nothing while Budget is off or Plaid has no keys.
+7. **The webhook address.** With webhooks on, Plaid is given `PUBLIC_URL` plus `/api/budget/plaid/webhook`, so `PUBLIC_URL` must be `https://` and reachable from the internet. That one route needs no sign-in: Plaid signs each call with a token, and Kinwall checks the signature, the body's hash and that the call is fresh before doing anything. A webhook only tells Kinwall to check a bank soon or updates its status. It never carries transaction data in. If your reverse proxy filters paths, let that route through. `BUDGET_SYNC_PAGE_SIZE` and `BUDGET_CONNECTION_LIMIT` are described in the table above.
+8. **Trying it against Plaid.** Tests never call Plaid. To run the one real round trip against Plaid's sandbox with your sandbox keys in `server/.dev.vars`, run `cd server && PLAID_SANDBOX_TESTS=1 npm test -- test/budget-sandbox.test.ts`. It refuses to run against production keys.
 
 ### Precedence for provider settings
 

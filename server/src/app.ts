@@ -89,6 +89,7 @@ import { outingsRoutes } from './routes/outings.ts';
 import { outingFeedsRoutes } from './routes/outing-feeds.ts';
 import { mediaRoutes } from './routes/media.ts';
 import { shareRoutes } from './routes/share.ts';
+import { budgetRoutes } from './routes/budget.ts'; // fork-only: Budget (FORK.md)
 import { handleMcp } from './mcp.ts';
 
 // Keep in sync with web/public/_headers (Workers serves the UI with that file; Node/Docker with this).
@@ -274,6 +275,7 @@ export function createApp() {
   app.route('/', liveActivitiesRoutes);
   app.route('/', pushRoutes);
   app.route('/', dataRoutes);
+  app.route('/', budgetRoutes);
   app.route('/', shareRoutes(app)); // the "Add to Kinwall" Shortcut; adds books through POST /api/library
 
   // MCP endpoint: stateless Streamable HTTP (see src/mcp.ts). Not under /api/* - it does its

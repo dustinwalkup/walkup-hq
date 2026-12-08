@@ -10,6 +10,7 @@ import { sealHealthEntries } from './routes/trackers.ts';
 import { shelveReadingEntries } from './shelve.ts';
 import { refreshDueFeeds } from './routes/outing-feeds.ts';
 import { convertRefillPlaces } from './routes/medication-refills.ts';
+import { budgetTick, cronTarget } from './budget/tick.ts';
 
 const errorName = (err: unknown) => (err instanceof Error ? err.name : 'error'); // never the message: it can carry data
 
@@ -64,8 +65,12 @@ export function createKinwall(env: Env, opts: KinwallOptions = {}) {
   }
   let shelved: Promise<void> | undefined;
   let converted: Promise<void> | undefined;
+  async function runBudgetTick(now?: Date): Promise<void> {
+    await ready();
+    await budgetTick(env, now).catch((e) => console.error('budget tick failed:', errorName(e)));
+  }
 
-  return {
+  const kinwall = {
     /** The Hono app, for hosts that add their own routes/middleware (node.ts adds static files). */
     app,
     /** API only (/api/*, /mcp, /oauth/*, /.well-known/*, /plugins/*, /r/*, /docs, /openapi.json); anything else 404s.
@@ -97,7 +102,15 @@ export function createKinwall(env: Env, opts: KinwallOptions = {}) {
         if (r.status === 'rejected') console.error(`${['calendar sync', 'notifications', 'community calendars'][i]} tick failed:`, errorName(r.reason));
       });
     },
+    /** Budget's bank import, one due connection per run (budget/tick.ts). Does nothing while Budget is off. A failure is logged by name only, never thrown. */
+    budgetTick: runBudgetTick,
+    /** A Cloudflare cron trigger: the Budget cron runs the Budget tick, any other runs Kinwall's own `scheduled`. */
+    async cron(cron: string | undefined, now?: Date, ctx?: WaitCtx): Promise<void> {
+      if (cronTarget(cron) === 'budget') return runBudgetTick(now);
+      return kinwall.scheduled(now, ctx);
+    },
   };
+  return kinwall;
 }
 
 export type Kinwall = ReturnType<typeof createKinwall>;

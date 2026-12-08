@@ -1,3 +1,4 @@
+import m9001 from '../migrations/9001_budget.sql';
 import m0168 from '../migrations/0168_countdown_gates.sql';
 import m0167 from '../migrations/0167_holiday_shop.sql';
 import m0166 from '../migrations/0166_birthday_welcome_receipts.sql';
@@ -339,4 +340,5 @@ export const MIGRATIONS: Migration[] = [
   { name: '0166_birthday_welcome_receipts.sql', sql: m0166 },
   { name: '0167_holiday_shop.sql', sql: m0167 },
   { name: '0168_countdown_gates.sql', sql: m0168 },
+  { name: '9001_budget.sql', sql: m9001 }, // fork-only (Budget); 9xxx never collides with upstream
 ];
