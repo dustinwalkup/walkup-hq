@@ -65,7 +65,7 @@ test('rule input', () => {
 });
 
 test('response rows: a transaction row never carries sealed text or tokens, a month view has the headline numbers', () => {
-  const row = TransactionRowSchema.parse({ id: 't1', accountId: null, source: 'manual', pending: false, amountCents: 450, date: '2026-12-01', budgetMonth: '2026-12', name: 'Coffee', merchant: null, note: null, state: 'uncategorized', sortedBy: null, splits: [], needsReview: false, hint: null, version: 1 });
+  const row = TransactionRowSchema.parse({ id: 't1', accountId: null, source: 'manual', pending: false, amountCents: 450, date: '2026-12-01', budgetMonth: '2026-12', name: 'Coffee', merchant: null, note: null, state: 'uncategorized', sortedBy: null, splits: [], needsReview: false, hint: null, version: 1, createdBy: null });
   assert.equal((row as any).details, undefined);
   const view = MonthViewSchema.parse({ month: '2026-12', hasPlan: true, groups: [], incomePlannedCents: 0, incomeReceivedCents: 0, leftToBudgetCents: 0, pendingCents: 0, toSort: { count: 0, cents: 0 }, needsReview: { count: 0, cents: 0 } });
   assert.equal(view.hasPlan, true);

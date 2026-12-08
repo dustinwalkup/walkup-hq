@@ -265,15 +265,15 @@ Release 2.
       - a month with 1,000 transactions answers within the time limit.
     - _Requirements: 8.1–8.7, 9.1–9.6, 19.2, 19.5_
 
-- [ ] 5. Transactions and rules API _(lane D)_
-  - [ ] 5.1 Add manual transactions _(M)_
+- [x] 5. Transactions and rules API _(lane D)_
+  - [x] 5.1 Add manual transactions _(M)_
     - Tests first:
       - create, edit and delete a manual one, labeled "Added by hand", with "Added by" saved;
       - the description and note are sealed in the database (read the raw row);
       - an imported transaction can't be deleted (403);
       - the money in/out sign is stored the way Plaid stores it.
     - _Requirements: 14.1–14.3, 2.10, 18.2_
-  - [ ] 5.2 Add sorting: category, parts, Not in budget, note, month, back to Uncategorized _(L)_
+  - [x] 5.2 Add sorting: category, parts, Not in budget, note, month, back to Uncategorized _(L)_
     - Tests first:
       - one category counts the whole amount;
       - parts must add up (3.3);
@@ -287,7 +287,7 @@ Release 2.
       - a stale version gets 409;
       - the row is recorded as sorted by a person.
     - _Requirements: 10.2–10.6, 10.8, 6.4, 6.7, 9.7, 2.9_
-  - [ ] 5.3 Add the transaction list and search _(M)_
+  - [x] 5.3 Add the transaction list and search _(M)_
     - Tests first:
       - newest first, in pages of 50;
       - filters for Uncategorized, Needs review, Pending, account and category;
@@ -295,7 +295,7 @@ Release 2.
       - no unencrypted copy is written anywhere (check the raw tables after a search);
       - a `denied` caller can't search.
     - _Requirements: 10.1, 18.2_
-  - [ ] 5.4 Add merchant rules and "Always put X in Y" _(M)_
+  - [x] 5.4 Add merchant rules and "Always put X in Y" _(M)_
     - Tests first:
       - create, edit, reorder and delete, with the pattern sealed;
       - the preview count matches what apply changes: rows still Uncategorized, plus rows this
@@ -304,7 +304,7 @@ Release 2.
       - hit counts and the last-hit time;
       - `makeRule` on a sort creates the rule.
     - _Requirements: 11.1–11.5, 10.7, 2.10_
-  - [ ] 5.5 Add the privacy tests for Release 1 _(M)_
+  - [x] 5.5 Add the privacy tests for Release 1 _(M)_
     - Tests:
       - no outgoing webhook after each kind of Budget write;
       - a log sentinel: a merchant name, amount and note never reach any log (the pattern in

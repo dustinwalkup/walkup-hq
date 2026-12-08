@@ -10,6 +10,7 @@ import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
 import type { Env } from '../src/env.ts';
 import type { KinwallDb, KinwallStatement } from '../src/db.ts';
 import { __setVerifiers } from '../src/webauthn.ts';
+import { budgetAad, sealText, textMac } from '../src/budget/seal.ts';
 
 const MIGRATIONS_DIR = path.join(import.meta.dirname, '..', 'migrations');
 export const ADMIN = 'kw_test_admin';
@@ -237,4 +238,51 @@ export async function seedMonth(s: BudgetSetup, n: number, month = '2026-12') {
   }
   await s.db.batch(st);
   return { ids, rows: n };
+}
+
+export type TxnSeed = {
+  id?: string; amountCents: number; date?: string; name?: string; merchant?: string | null; note?: string | null; pending?: boolean; accountId?: string | null;
+  source?: 'plaid' | 'manual'; state?: 'uncategorized' | 'categorized' | 'excluded'; sortedBy?: 'person' | 'rule' | 'transfer' | 'carried' | null; ruleId?: string | null;
+  needsReview?: boolean; authorizedDate?: string | null; splits?: { categoryId: string; amountCents: number }[]; createdBy?: string | null;
+};
+/** Inserts a bank-style transaction straight into the tables, with its words sealed the way the app seals them.
+ * Defaults: posted, Uncategorized, source `plaid`, dated 2026-12-15. Returns its id. */
+export async function txn(s: BudgetSetup, o: TxnSeed): Promise<string> {
+  const id = o.id ?? crypto.randomUUID();
+  const name = o.name ?? 'Test purchase';
+  const date = o.date ?? '2026-12-15';
+  const source = o.source ?? 'plaid';
+  const details = await sealText(s.env, JSON.stringify({ name, merchant: o.merchant ?? null }), budgetAad('budget_transactions', id, 'details'));
+  const note = o.note ? await sealText(s.env, o.note, budgetAad('budget_transactions', id, 'note')) : null;
+  const state = o.state ?? (o.splits?.length ? 'categorized' : 'uncategorized');
+  const now = '2026-12-01T00:00:00.000Z';
+  await s.db.batch([
+    s.db.prepare(`INSERT INTO budget_transactions (id, account_id, source, plaid_transaction_id, pending, amount_cents, date, authorized_date, budget_month, details, details_mac, note, state, sorted_by, rule_id, needs_review, created_by, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(id, o.accountId ?? null, source, source === 'plaid' ? `plaid-${id}` : null, o.pending ? 1 : 0, o.amountCents, date, o.authorizedDate ?? null, (o.authorizedDate ?? date).slice(0, 7),
+        details, await textMac(s.env, name), note, state, o.sortedBy ?? (state === 'uncategorized' ? null : 'person'), o.ruleId ?? null, o.needsReview ? 1 : 0, o.createdBy ?? null, now, now),
+    ...(o.splits ?? []).map((p) => s.db.prepare('INSERT INTO budget_splits (id, transaction_id, category_id, amount_cents) VALUES (?, ?, ?, ?)').bind(crypto.randomUUID(), id, p.categoryId, p.amountCents)),
+  ]);
+  return id;
+}
+
+/** Every console line the code under test writes (strings and errors, objects as JSON), until `restore()`. */
+export function captureLogs() {
+  const lines: string[] = [];
+  const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
+  const saved = methods.map((m) => console[m]);
+  for (const m of methods) console[m] = (...args: unknown[]) => { lines.push(args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : typeof a === 'string' ? a : JSON.stringify(a))).join(' ')); };
+  return { lines, text: () => lines.join('\n'), restore() { methods.forEach((m, i) => { console[m] = saved[i]; }); } };
+}
+
+/** Replaces `fetch` and records every outgoing body, so a test can prove nothing was sent. Register a
+ * catch-all webhook first (`POST /api/webhooks` to hooks.example.com). Call `restore()` in `finally`. */
+export function webhookSink() {
+  const previous = globalThis.fetch;
+  const sent: { url: string; body: string }[] = [];
+  globalThis.fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
+    sent.push({ url: typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, body: String(init.body ?? '') });
+    return new Response('ok');
+  }) as typeof fetch;
+  return { sent, restore() { globalThis.fetch = previous; } };
 }

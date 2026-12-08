@@ -151,6 +151,8 @@ export const TransactionRowSchema = z.object({
   id: Id, accountId: z.string().nullable(), source: z.enum(TRANSACTION_SOURCES), pending: z.boolean(), amountCents: CentsSchema, date: DaySchema, budgetMonth: MonthSchema,
   name: z.string(), merchant: z.string().nullable(), note: z.string().nullable(), state: z.enum(TRANSACTION_STATES), sortedBy: z.enum(SORTED_BY).nullable(),
   splits: z.array(SplitSchema), needsReview: z.boolean(), hint: z.string().nullable(), version: Version,
+  /** Member id of who added it by hand ("Added by"); null for bank rows and for a device with no grown-up behind it. */
+  createdBy: z.string().nullable(),
 }).openapi('BudgetTransaction');
 export const TransactionListSchema = z.object({ transactions: z.array(TransactionRowSchema), cursor: z.string().nullable() }).openapi('BudgetTransactionList');
 export const TransactionListQuerySchema = z.object({
@@ -164,6 +166,8 @@ export const TransactionInputSchema = z.object({
 export const TransactionPatchSchema = z.object({
   version: Version, splits: z.array(SplitInputSchema).max(20).optional(), state: z.enum(TRANSACTION_STATES).optional(), note: z.string().max(500).nullable().optional(),
   budgetMonth: MonthSchema.optional(), makeRule: z.boolean().optional(),
+  // Only for a row added by hand (a bank row answers 403): its date, amount and words.
+  date: DaySchema.optional(), amountCents: CentsSchema.optional(), name: z.string().trim().min(1).max(120).optional(), merchant: z.string().max(120).nullable().optional(),
 }).openapi('BudgetTransactionPatch');
 
 // --- Rules ---------------------------------------------------------------------------------------
@@ -171,6 +175,8 @@ export const TransactionPatchSchema = z.object({
 export const RuleSchema = z.object({
   id: Id, field: z.enum(RULE_FIELDS), match: z.enum(RULE_MATCHES), pattern: z.string(), outcome: z.enum(RULE_OUTCOMES), categoryId: z.string().nullable(), accountId: z.string().nullable(),
   sort: z.number().int(), enabled: z.boolean(), hits: z.number().int(), lastHitAt: z.string().nullable(), version: Version,
+  /** Turned off because its category was removed: the screen asks for a new one (R11.6). */
+  needsCategory: z.boolean(), createdBy: z.string().nullable(),
 }).openapi('BudgetRule');
 export const RuleInputSchema = z.object({
   field: z.enum(RULE_FIELDS), match: z.enum(RULE_MATCHES), pattern: z.string().trim().min(1).max(120), outcome: z.enum(RULE_OUTCOMES),
@@ -179,6 +185,8 @@ export const RuleInputSchema = z.object({
 export const RulePatchSchema = RuleInputSchema.partial().extend({ enabled: z.boolean().optional(), version: Version }).openapi('BudgetRulePatch');
 export const RuleOrderInputSchema = z.object({ ids: z.array(Id) }).openapi('BudgetRuleOrder');
 export const RulePreviewSchema = z.object({ count: z.number().int() }).openapi('BudgetRulePreview');
+export const RulesResponseSchema = z.object({ rules: z.array(RuleSchema) }).openapi('BudgetRulesResponse');
+export const RuleApplyResultSchema = z.object({ count: z.number().int() }).openapi('BudgetRuleApplyResult');
 
 // --- Bank connections (Release 2) ----------------------------------------------------------------
 

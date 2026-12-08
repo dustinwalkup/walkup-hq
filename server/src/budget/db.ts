@@ -43,6 +43,10 @@ export type VersionedUpdate = {
   /** Member id of the editor, stored in `updated_by`. */
   updatedBy?: string | null;
   now?: string;
+  /** More writes for the same batch (a transaction's parts, a rule made from it). They run after the
+   * UPDATE and the bump, so each must guard itself, e.g. `WHERE EXISTS (SELECT 1 FROM t WHERE id = ? AND version = <new version>)`:
+   * `changes()` no longer describes the UPDATE by then. */
+  after?: KinwallStatement[];
 };
 export type VersionedResult =
   | { ok: true; row: Record<string, unknown> }
@@ -67,10 +71,11 @@ export async function updateVersioned(db: KinwallDb, u: VersionedUpdate): Promis
     // changes() still counts the UPDATE above: a SELECT doesn't reset it.
     db.prepare('SELECT changes() AS n'),
     db.prepare(BUMP_IF_CHANGED),
+    ...(u.after ?? []),
     db.prepare(`SELECT t.*, m.name AS __changed_by FROM ${table} t LEFT JOIN members m ON m.id = t.updated_by WHERE ${keyWhere.replace(/(\w+) = \?/g, 't.$1 = ?')}`).bind(...keyValues),
   ]);
   const changed = Number(results[1].results[0]?.n) > 0;
-  const found = results[3].results[0];
+  const found = results[results.length - 1].results[0];
   if (!found) return { ok: false, missing: true };
   const { __changed_by: name, ...row } = found;
   for (const k of NEVER_SENT) delete row[k];
