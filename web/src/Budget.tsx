@@ -10,14 +10,16 @@ import { LoadError, Segmented } from './a11y.tsx'
 import { LockIcon } from './icons.tsx'
 import { todayKeyInTz } from './date.ts'
 import { msg, t, tm } from './i18n.ts'
-import { budgetApi, type AccessAnswer, type BudgetSettings, type GroupsAnswer, type TransactionFilter } from './budget-api.ts'
+import { budgetApi, type AccessAnswer, type BankConnection, type BudgetSettings, type GroupsAnswer, type TransactionFilter } from './budget-api.ts'
 import { endSession, onSessionChange, sessionOpen, watchSession } from './budget-session.ts'
 import { watchRev } from './budget-live.ts'
 import { budgetAccessHint, monthOf } from './budget.ts'
+import { bankBanner } from './budget-bank.ts'
 import BudgetLock from './BudgetLock.tsx'
 import BudgetPlan from './BudgetPlan.tsx'
 import BudgetTransactions from './BudgetTransactions.tsx'
 import BudgetRules from './BudgetRules.tsx'
+import BudgetAccounts, { type AccountsIntent } from './BudgetAccounts.tsx'
 import { BudgetCategories, BudgetSetup } from './BudgetCategories.tsx'
 import './meals.css'
 import './budget.css'
@@ -26,6 +28,7 @@ const TABS = [
   { key: 'plan', label: msg('Plan') },
   { key: 'transactions', label: msg('Transactions') },
   { key: 'rules', label: msg('Rules') },
+  { key: 'accounts', label: msg('Accounts') },
 ] as const
 type Tab = (typeof TABS)[number]['key']
 export type Jump = { filter?: TransactionFilter; categoryId?: string }
@@ -74,7 +77,10 @@ function BudgetShell({ shared }: { shared: boolean }) {
   const [tick, setTick] = useState(0) // goes up when something changed: here, or on the other grown-up's screen
   const [jump, setJump] = useState<Jump>({})
   const [editing, setEditing] = useState(false)
+  const [banks, setBanks] = useState<BankConnection[]>([])
+  const [intent, setIntent] = useState<AccountsIntent>(null)
   const reload = useCallback(() => setTick(n => n + 1), [])
+  const clearIntent = useCallback(() => setIntent(null), [])
 
   // The other grown-up's changes show up within 20 seconds (R2.8); stops with the screen.
   useEffect(() => watchRev(budgetApi.rev, reload), [reload])
@@ -83,6 +89,20 @@ function BudgetShell({ shared }: { shared: boolean }) {
     Promise.all([budgetApi.groups(), budgetApi.settings()]).then(([g, s]) => { if (live) { setData(g); setConf(s); setError(null) } }, e => { if (live) setError(e) })
     return () => { live = false }
   }, [tick])
+  // Which banks need a new sign-in, or are importing, for the line above the tabs. Not asked when Plaid isn't set up.
+  const plaid = conf?.plaidConfigured ?? false
+  useEffect(() => {
+    if (!plaid) return
+    let live = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    budgetApi.connections().then(a => {
+      if (!live) return
+      setBanks(a.connections)
+      // Importing takes a minute or so: look again, so the screen fills in without a reload.
+      if (a.connections.some(c => c.status === 'importing')) timer = setTimeout(reload, 6000)
+    }, () => {})
+    return () => { live = false; clearTimeout(timer) }
+  }, [plaid, tick, reload])
   // Back on the first load only: a month before the start month isn't offered.
   const startedAt = useRef(false)
   useEffect(() => {
@@ -95,6 +115,7 @@ function BudgetShell({ shared }: { shared: boolean }) {
   if (!data || !conf) return <div className="meals-view scroll-y" aria-busy="true" />
   if (!data.groups.length) return <div className="meals-view scroll-y budget-view"><BudgetSetup onDone={reload} toast={toast} /></div>
 
+  const banner = bankBanner(banks)
   const showTransactions = (j: Jump) => { setJump(j); setTab('transactions') }
   return (
     <div className="meals-view scroll-y budget-view">
@@ -105,11 +126,16 @@ function BudgetShell({ shared }: { shared: boolean }) {
           {shared && <button type="button" className="btn btn-secondary" onClick={() => { void budgetApi.closeSession().catch(() => {}); endSession() }}><LockIcon aria-hidden="true" /> {t('Lock now')}</button>}
         </div>
       </div>
+      {banner && <div className={`budget-notice budget-bank-banner is-${banner.kind}`} role="status">
+        <p>{banner.text}</p>
+        {banner.kind === 'reconnect' && <button type="button" className="btn btn-primary" onClick={() => { setIntent({ reconnect: banner.connectionId }); setTab('accounts') }}>{t('Reconnect')}</button>}
+      </div>}
       <Segmented label={t('Budget')} tabs value={tab} onChange={k => { if (k !== 'transactions') setJump({}); setTab(k) }} className="budget-tabs"
         options={TABS.map(x => ({ key: x.key, label: tm(x.label) }))} />
       {tab === 'plan' && <BudgetPlan month={month} setMonth={setMonth} current={current} data={data} startMonth={conf.startMonth} tick={tick} reload={reload} onSort={showTransactions} />}
       {tab === 'transactions' && <BudgetTransactions key={`${jump.filter ?? ''}|${jump.categoryId ?? ''}`} month={month} setMonth={setMonth} current={current} data={data} startMonth={conf.startMonth} tick={tick} reload={reload} initial={jump} />}
       {tab === 'rules' && <BudgetRules data={data} tick={tick} reload={reload} />}
+      {tab === 'accounts' && <BudgetAccounts conf={conf} tick={tick} reload={reload} intent={intent} onIntentDone={clearIntent} />}
       {editing && <BudgetCategories data={data} onClose={() => setEditing(false)} reload={reload} />}
     </div>
   )

@@ -15,6 +15,7 @@ import {
   addDifference, addDifferenceLabel, categoryOptions, usableCategories, addMonths, amountField, amountText, categoryLabel, directionText, monthLabel, monthOf, parseAmount, reviewText, splitDifference, splitsHint, transactionBadges,
 } from './budget.ts'
 import { checkSplits } from './budget-math.ts'
+import { matchedNotice } from './budget-bank.ts'
 
 type Part = { categoryId: string; text: string }
 
@@ -94,6 +95,11 @@ export function BudgetSortSheet({ tx: given, data, recent, addedBy, onClose, onC
     setBusy(true)
     try { await budgetApi.deleteTransaction(tx.id); onChanged(); onClose() } catch (e) { toast(e instanceof Error ? e.message : t("Couldn't delete. Try again."), true) } finally { setBusy(false) }
   }
+  // A matched transfer or card payment can be undone: both sides go back to To sort (R12.5).
+  const undoMatch = async () => {
+    setBusy(true)
+    try { await budgetApi.unlinkTransaction(tx.id); onChanged(); onClose(); toast(t('Match undone: both sides are back in To sort')) } catch (e) { toast(e instanceof Error ? e.message : t("Couldn't save. Try again."), true) } finally { setBusy(false) }
+  }
   const purchaseMonth = monthOf(tx.date)
   const monthChoices = [addMonths(purchaseMonth, -1), purchaseMonth, addMonths(purchaseMonth, 1)]
   const badges = transactionBadges(tx, addedBy)
@@ -128,6 +134,12 @@ export function BudgetSortSheet({ tx: given, data, recent, addedBy, onClose, onC
           <strong>{t('Looks like a transfer or card payment')}</strong>
           <p className="field-hint">{t('Left out of the budget, it won’t count twice. Or pick a category if it should count.')}</p>
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void run({ state: 'excluded' })}>{t('Not in budget')}</button>
+        </div>}
+
+        {tx.linkKind && <div className="budget-notice" role="note">
+          <strong>{t('Matched')}</strong>
+          <p>{matchedNotice(tx.linkKind)}</p>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void undoMatch()}>{t('Undo match')}</button>
         </div>}
 
         {review && <div className="budget-notice" role="note">

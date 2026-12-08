@@ -108,6 +108,39 @@
 .budget-passkey { flex: none; }
 @media (max-height: 560px) { .budget-pad { grid-template-columns: repeat(3, 56px); gap: 8px; } .budget-key { width: 56px; height: 56px; font-size: 1.25rem; } }
 
+/* Accounts (BudgetAccounts.tsx): connections, their accounts and the connect sheet. A status is always
+   words; the shapes before it are extra, never the only signal. Every control is a .btn, a switch or a
+   .link-btn, so the shared pointer and hover rules already cover them. */
+.budget-accounts { display: grid; gap: 12px; }
+.budget-bank-top { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
+.budget-bank-top .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.budget-bank-slots { display: grid; gap: 6px; flex: 1 1 16em; min-width: 0; }
+.budget-banks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--gap, 12px); align-items: start; }
+.budget-bank { padding: 12px 14px; display: grid; gap: 6px; }
+.budget-bank-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.budget-bank-head h2 { margin: 0; font-size: 1.0625rem; }
+.budget-bank-help, .budget-bank-meta { margin: 0; }
+.budget-status::before { content: '✓ '; }
+.budget-status.is-importing::before { content: '… '; }
+.budget-status.is-disconnected::before { content: '⛔ '; }
+.budget-status.is-attention { border-color: var(--danger); }
+.budget-status.is-attention::before { content: '▲ '; color: var(--danger); }
+.budget-accounts-list { list-style: none; margin: 0; padding: 0; }
+.budget-accounts-list li + li { border-top: 1px solid var(--border); }
+.budget-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 56px; padding: 6px 0; }
+.budget-account-name { display: grid; gap: 2px; flex: 1 1 11em; min-width: 0; }
+.budget-account .toggle-row { flex: none; gap: 10px; }
+.budget-bank-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.budget-bank-actions .btn { flex: none; }
+.budget-bank-banner { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.budget-bank-banner .btn { justify-self: end; }
+.budget-connected-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.budget-connected-list li { display: grid; gap: 2px; }
+.budget-waiting { display: grid; gap: 10px; justify-items: start; }
+.budget-open-bank { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.budget-match { display: grid; gap: 4px; }
+@media (max-width: 480px) { .budget-bank-banner { grid-template-columns: 1fr; } .budget-bank-banner .btn { justify-self: start; } }
+
 /* Hover and pointer: only with a mouse, and the clickable parts show a pointer (shared rules in styles.css). */
 :where(.budget-cat, .budget-tx, .budget-rule-main, .budget-edit-name, .budget-key) { cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {

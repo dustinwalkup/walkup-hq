@@ -25,12 +25,16 @@ export type MonthView = {
 }
 export type TransactionState = 'uncategorized' | 'categorized' | 'excluded'
 export type Split = { id?: string; categoryId: string; amountCents: number }
+/** How two matched rows are labeled (Task 9, assumed): `linkKind` is set on both sides of a matched pair, null or missing otherwise. */
+export type LinkKind = 'transfer' | 'card_payment'
 export type Transaction = {
   id: string; accountId: string | null; source: 'plaid' | 'manual'; pending: boolean; amountCents: number; date: string; budgetMonth: string
   name: string; merchant: string | null; note: string | null; state: TransactionState; sortedBy: 'person' | 'rule' | 'transfer' | 'carried' | null
   splits: Split[]; needsReview: boolean; hint: string | null; version: number
   /** Member id of the grown-up who added it by hand; null for bank rows and for a device with no grown-up behind it. */
   createdBy: string | null
+  /** ASSUMED (lane G, Task 9): set on both sides of an automatic match, "Transfer" or "Card payment". Missing or null when not matched. */
+  linkKind?: LinkKind | null
 }
 export type TransactionPage = { transactions: Transaction[]; cursor: string | null }
 export type TransactionFilter = 'all' | 'to-sort' | 'needs-review' | 'pending' | 'not-in-budget'
@@ -55,6 +59,27 @@ export type BudgetRule = {
 export type DeleteResult = { result: 'deleted' | 'archived' }
 export type RuleInput = { field: RuleField; match: RuleMatch; pattern: string; outcome: RuleOutcome; categoryId?: string | null; accountId?: string | null }
 export type RulePatch = Partial<RuleInput> & { enabled?: boolean; version: number }
+
+// --- Bank connections (server: budget/types.ts, routes/budget-plaid.ts) -----------------------------
+
+export type ConnectionStatus = 'importing' | 'ok' | 'needs_login' | 'trouble' | 'disconnected'
+export type BudgetAccount = {
+  id: string; connectionId: string | null; institutionName: string | null; name: string; mask: string | null; type: string | null; subtype: string | null
+  inBudget: boolean; balanceCents: number | null; availableCents: number | null; balanceAt: string | null; version: number
+}
+export type BankConnection = {
+  id: string; institutionName: string; status: ConnectionStatus; expiresSoon: boolean; lastSyncedAt: string | null; accounts: BudgetAccount[]
+  createdBy: string | null; matchLinkId: string | null
+}
+export type ConnectionsAnswer = { connections: BankConnection[]; connectionsUsed: number; connectionLimit: number }
+export type ConnectAnswer = { linkId: string; url: string; slotsLeft: number | null }
+export type MatchCandidate = { accountId: string; name: string; mask: string | null }
+export type MatchAsk = { plaidAccountId: string; name: string; mask: string | null; type: string | null; candidates: MatchCandidate[] }
+export type ConnectOutcome = 'waiting' | 'exited' | 'finished' | 'needs_match' | 'duplicate'
+export type CheckAnswer = { status: ConnectOutcome; message: string | null; connectionId: string | null; attached: MatchCandidate[]; asks: MatchAsk[] }
+export type MatchPair = { plaidAccountId: string; accountId: string | null }
+/** ASSUMED (lane G, Task 9): what Disconnect answers. `removedAtPlaid: false` means Plaid's removal failed (the token is wiped anyway). */
+export type DisconnectAnswer = { removedAtPlaid: boolean }
 
 // --- Errors ----------------------------------------------------------------------------------------
 
@@ -154,4 +179,21 @@ export const budgetApi = {
   reorderRules: async (ids: string[]) => (await budgetRequest<{ rules: BudgetRule[] }>('/rules/order', json('PUT', { ids }))).rules,
   previewRule: (id: string) => budgetRequest<{ count: number }>(seg('rules', id, 'preview')),
   applyRule: (id: string) => budgetRequest<{ count: number }>(seg('rules', id, 'apply'), { method: 'POST' }),
+
+  // Bank connections (Task 8; the server's routes/budget-plaid.ts). Quiet where the screen says its own words.
+  connections: () => budgetRequest<ConnectionsAnswer>('/connections'),
+  /** Starts Hosted Link; with `connectionId` it reconnects that bank and uses no slot. */
+  connect: (connectionId?: string) => budgetRequest<ConnectAnswer>('/connect', { ...json('POST', connectionId ? { connectionId } : {}), quiet: true }),
+  checkConnect: (linkId: string) => budgetRequest<CheckAnswer>(seg('connect', linkId, 'check'), { method: 'POST', quiet: true }),
+  matchConnect: (linkId: string, pairs: MatchPair[]) => budgetRequest<CheckAnswer>(seg('connect', linkId, 'match'), json('POST', { pairs })),
+  patchAccount: (id: string, body: { inBudget?: boolean; name?: string; version: number }) => budgetRequest<BudgetAccount>(seg('accounts', id), json('PATCH', body)),
+
+  // --- ASSUMED SHAPES: lane G (Task 9) owns these routes. Reconcile with server/src/routes/budget-plaid.ts. ---
+  /** POST /connections/{id}/refresh: "Check now", once per 15 minutes per connection (a refusal comes back as its plain message). The answer isn't read. */
+  refreshConnection: (id: string) => budgetRequest<unknown>(seg('connections', id, 'refresh'), { method: 'POST', quiet: true }),
+  /** DELETE /connections/{id}?deleteTransactions=: removes the bank and wipes its token. */
+  disconnect: (id: string, deleteTransactions: boolean) => budgetRequest<DisconnectAnswer | undefined>(seg('connections', id) + (deleteTransactions ? '?deleteTransactions=true' : ''), { method: 'DELETE' }),
+  /** POST /transactions/{id}/unlink: undo a transfer or card-payment match; both sides go back to Uncategorized. The answer isn't read. */
+  unlinkTransaction: (id: string) => budgetRequest<unknown>(seg('transactions', id, 'unlink'), { method: 'POST' }),
+  // --- end of assumed shapes ---
 }

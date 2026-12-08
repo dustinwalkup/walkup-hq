@@ -5,7 +5,7 @@
 import { formatDate, money, t, tn } from './i18n.ts'
 import { ApiError } from './apiError.ts'
 import { addMonths, checkSplits, type GroupKindName, type SplitPart } from './budget-math.ts'
-import type { BudgetCategory, BudgetGroup, GroupsAnswer, Split, Transaction } from './budget-api.ts'
+import type { BudgetCategory, BudgetGroup, GroupsAnswer, LinkKind, Split, Transaction } from './budget-api.ts'
 
 export { addMonths }
 
@@ -92,7 +92,10 @@ export const amountField = (cents: number): string => (cents % 100 ? (cents / 10
 
 // --- Transactions -----------------------------------------------------------------------------------
 
-export type Badge = { key: 'pending' | 'review' | 'hand' | 'added-by' | 'hint' | 'not-in-budget'; text: string }
+export type Badge = { key: 'pending' | 'review' | 'hand' | 'added-by' | 'hint' | 'not-in-budget' | 'link'; text: string }
+
+/** "Transfer" or "Card payment" on both sides of a matched pair (R12.8). */
+export const linkLabel = (kind: LinkKind): string => (kind === 'card_payment' ? t('Card payment') : t('Transfer'))
 
 /** The words beside a transaction, so nothing depends on color (R6.1, R20.6). `addedBy`: the grown-up's name, when known. */
 export function transactionBadges(tx: Transaction, addedBy?: string | null): Badge[] {
@@ -100,6 +103,7 @@ export function transactionBadges(tx: Transaction, addedBy?: string | null): Bad
   if (tx.pending) out.push({ key: 'pending', text: t('Pending') })
   if (tx.needsReview) out.push({ key: 'review', text: t('Needs review') })
   if (tx.state === 'excluded') out.push({ key: 'not-in-budget', text: t('Not in budget') })
+  if (tx.linkKind) out.push({ key: 'link', text: linkLabel(tx.linkKind) })
   if (tx.source === 'manual') {
     out.push({ key: 'hand', text: t('Added by hand') })
     if (addedBy) out.push({ key: 'added-by', text: t('Added by {name}', { name: addedBy }) })

@@ -6,8 +6,8 @@ you spend, and see what's left in each category. It is off until you turn it on 
 nothing from it reaches the Board, the Newscast, Insights, profiles, notifications, webhooks or
 connected apps.
 
-This page covers planning, sorting, rules and opening Budget on a shared screen. The demo has
-Budget on, with sample numbers for the demo family.
+This page covers planning, sorting, rules, connecting your banks and opening Budget on a shared
+screen. The demo has Budget on, with sample numbers and two made-up banks for the demo family.
 
 ## Who can open it
 
@@ -111,6 +111,91 @@ now**). Applying again changes nothing the second time. Each rule shows how many
 has sorted and when it last did, and who added it. A rule whose category was archived or removed
 turns off and shows **Needs a new category**: open it and pick one to turn it back on. Deleting a
 rule leaves the transactions it sorted where they are.
+
+## Connect your banks
+
+The **Accounts** tab brings your transactions in from your banks, so you don't type them. It is
+optional: Budget works with transactions added by hand. Bank connections need the server to have
+Plaid set up (see [Configuration](../self-hosting/configuration.md)). Without it, the tab says
+"Bank connections aren't set up on this server. You can still add transactions by hand."
+
+### Connect a bank
+
+1. On **Accounts**, choose **Connect a bank**. The sheet first lists the banks you already
+   connected, with their account names and last 4 digits, so a repeat is easy to spot. To fix one of
+   those, use **Reconnect** instead.
+2. When 2 or fewer bank connections are left, the sheet says how many.
+3. Choose **Continue to your bank**. Your bank's sign-in opens in a **new tab** of your browser, not
+   inside Kinwall, so banks that sign in through their own app or site (Chase and Wells Fargo, for
+   example) work. If the tab doesn't open, use **Open your bank's page again**.
+4. Kinwall shows **Waiting for your bank…** and notices by itself when you finish. Close that sheet
+   with **Cancel** at any time: nothing is saved until the sign-in finishes.
+5. Each account shows its name and last 4 digits. Checking accounts and credit cards count in the
+   budget; savings accounts don't until you turn on **Counts in the budget**. Loans and investment
+   accounts are left out, and their transactions are not imported.
+
+If you close the bank's page without finishing, the sheet says "Your bank wasn't connected." and
+nothing is saved. If it turns out to be the same bank and accounts as one you already have, the new
+connection is removed and the sheet says so, and that it **still used one of your bank
+connections**, which isn't given back.
+
+Kinwall asks your bank for read-only access to your transactions and balances. It can't move
+money, and it never sees your bank username or password.
+
+### Bank connections used
+
+The Accounts tab shows "3 of 10 bank connections used". Every connection you ever make uses one,
+including a duplicate that was removed, and **disconnecting does not give one back** (this follows
+the current Plaid plan). **Reconnect** keeps the same connection, so it uses none. When every
+connection is used, **Connect a bank** is off and says why. You can still add transactions by hand.
+
+### Keep a bank working
+
+Each bank shows its state in words, with when it was last updated and who added it:
+
+* **Importing…**: the first transactions are coming in.
+* **Up to date (checked 12 minutes ago)**.
+* **Needs you to sign in again**: use **Reconnect**. You sign in on the bank's page again and
+  importing picks up where it stopped. The accounts and transactions stay, and no bank connection
+  is used. A line above the Budget tabs also offers **Reconnect** while a bank needs it, or says
+  its access ends soon.
+* **Having trouble**: the bank isn't answering. Kinwall keeps trying on its own.
+* **Disconnected**: importing has stopped; the transactions stay.
+
+**Refresh** checks one bank for new transactions now, at most once every 15 minutes. Kinwall also
+checks on its own.
+
+### Accounts that look like ones you had
+
+If you connect a bank again after disconnecting it (or after restoring a backup), Kinwall keeps the
+history together. An account with the same bank, type and last 4 digits as a disconnected one joins
+it, and the sheet says so. When it can't tell, it asks **Same account as [name] ••1234** or **A new
+account** before importing anything. Nothing is imported twice.
+
+### Disconnect a bank
+
+On the bank's **More…** sheet, choose **Disconnect this bank**. The dialog `Disconnect “[bank]”?`
+says the bank connection isn't given back, and that its transactions stay in the budget unless you
+tick **Also delete its transactions**. Kinwall removes the connection at your bank's data provider
+and deletes the stored access. If that last step fails, you still get **Disconnected here. [bank]
+may still list Kinwall as connected.** Its accounts and transactions stay as disconnected history.
+
+### Pending, transfers and card payments
+
+Pending charges show **Pending** and are information only; they count when they post (see [Plan
+the month](#plan-the-month)). Money moved between your own connected accounts, and card payments
+(the payment leaving a checking account and arriving on a card), are matched and left out of the
+budget so nothing counts twice. Both sides stay in the list, labeled **Transfer** or **Card
+payment**. Open one and choose **Undo match** to put both sides back in **To sort**, for example to
+count a move into savings in a category like "Emergency fund". A row that only *looks* like a
+transfer, with no match, is never hidden: it stays in To sort with the hint "Looks like a transfer
+or card payment".
+
+### What Kinwall keeps
+
+The bank's name, your accounts' names, last 4 digits and balances, and your transactions. Bank
+access is stored encrypted and is never shown or put in a backup. See
+[Privacy](../your-data/privacy.md).
 
 ## Settings
 

@@ -542,7 +542,7 @@ Release 2.
     - _Requirements: 4.5, 4.6, 4.7, 3.9_
 
 - [ ] 10. Bank connections on screen _(lane H)_
-  - [ ] 10.1 Add the Accounts tab _(L)_
+  - [x] 10.1 Add the Accounts tab _(L)_
     - `BudgetAccounts.tsx`:
       - each connection with a status chip in words, accounts with last 4 digits, the
         budget-account switch, "Added by", and "Last updated";
@@ -559,7 +559,7 @@ Release 2.
     - Add the Release 2 mock flows to `mock-budget.ts`.
     - Check by eye at every size, in light and dark.
     - _Requirements: 3.1, 3.3–3.12, 4.1–4.7, 5.3, 19.6, 20.1, 20.6_
-  - [ ] 10.2 Show imported rows correctly on the Plan and Transactions tabs _(M)_
+  - [x] 10.2 Show imported rows correctly on the Plan and Transactions tabs _(M)_
     - "Importing…" on a connection; the "Pending" label; "Transfer" and "Card payment" labels
       on matched pairs, with "Undo match"; the transfer hint; "Reconnect" on the Budget screen
       when a bank needs it.
