@@ -159,7 +159,10 @@ const exists = (table: string, col: string) => `EXISTS (SELECT 1 FROM ${table} W
 const refOrNull = (table: string, col: string) => `(SELECT id FROM ${table} WHERE id = j.value->>'${col}')`;
 
 /** The restored bank's placeholder connection: no token, no Plaid id, status "disconnected", never synced. One per bank name. */
-const placeholderId = (institution: string | null) => `restored:${(institution ?? '').trim().toLowerCase() || 'accounts'}`;
+const RESTORED_PREFIX = 'restored:';
+const placeholderId = (institution: string | null) => `${RESTORED_PREFIX}${(institution ?? '').trim().toLowerCase() || 'accounts'}`;
+/** Whether a connection is a restored bank's placeholder (R15.5); the API says it as a plain `restored` flag. */
+export const isRestoredConnection = (id: string): boolean => id.startsWith(RESTORED_PREFIX);
 
 /**
  * The statements that bring `data` in (merge by id: importing the same file twice changes nothing more). Sealing happens

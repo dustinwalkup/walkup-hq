@@ -73,6 +73,8 @@ export type BankConnection = {
   /** When Refresh works again (once per 15 minutes per bank); null when it works now. */
   refreshAvailableAt: string | null
   matchLinkId: string | null
+  /** The placeholder a restored backup made: accounts are here, no bank is connected yet (R15.5). */
+  restored: boolean
 }
 export type ConnectionsAnswer = { connections: BankConnection[]; connectionsUsed: number; connectionLimit: number }
 export type ConnectAnswer = { linkId: string; url: string; slotsLeft: number | null }

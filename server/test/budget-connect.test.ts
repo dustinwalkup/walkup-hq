@@ -390,6 +390,7 @@ test('CN-05: GET /connections lists banks with account names and last 4 digits, 
       ['Rainy day savings', '0002', 'depository', false, c.id, 'Fake Bank'],
       ['Travel card', '0003', 'credit', true, c.id, 'Fake Bank'],
     ]);
+    assert.equal(c.restored, false, 'a bank connected here is not a restored one (R15.5)');
     assert.ok(c.accounts.every((a: any) => Number.isInteger(a.version)));
     assert.equal(/access-sandbox|plaid-secret-fake|public-sandbox/.test(logs.text()), false, 'nothing secret in the logs');
   } finally { logs.restore(); r.f.restore(); }

@@ -17,6 +17,7 @@ import { hostTimezone, type Env } from '../env.ts';
 import { EncryptionKeyMissingError } from '../crypto.ts';
 import type { KinwallDb, KinwallStatement } from '../db.ts';
 import { budgetBatch } from './db.ts';
+import { isRestoredConnection } from './export.ts';
 import { addMonths, compareMonths } from './math.ts';
 import {
   PlaidError, createLinkToken, exchangePublicToken, getAccounts, getLinkToken, plaidConfigured, plaidEnv, removeItem, webhooksOn,
@@ -228,6 +229,7 @@ export async function listConnections(env: Env, now = new Date()): Promise<Conne
       lastSyncedAt: (r.last_synced_at as string | null) ?? null, createdBy: (r.created_by as string | null) ?? null,
       refreshAvailableAt: refreshAvailableAt(r.last_refresh_at as string | null, now),
       matchLinkId: m.results.find((x) => x.connection_id === r.id)?.id ?? null,
+      restored: isRestoredConnection(String(r.id)),
       accounts: a.results.filter((x) => x.connection_id === r.id).map(accountDto),
     })),
     connectionsUsed: settings.connectionsUsed,

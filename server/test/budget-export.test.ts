@@ -103,6 +103,7 @@ test('EX-05: an import into a new family restores everything, sealed under the n
   const list = (await t.req('/api/budget/connections')).json;
   assert.equal(list.connections.length, 1, 'one placeholder per bank');
   assert.deepEqual([list.connections[0].institutionName, list.connections[0].status, list.connections[0].accounts.length], ['Chase', 'disconnected', 3]);
+  assert.equal(list.connections[0].restored, true, 'R15.5: the list says it was restored, so the screen can say "reconnect to resume importing"');
   assert.equal(list.connectionsUsed, 0, 'a restore uses no connection slot');
   assert.equal((await t.req('/api/budget/settings')).json.startMonth, '2026-12');
 

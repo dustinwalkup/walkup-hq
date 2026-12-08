@@ -207,6 +207,8 @@ export const ConnectionSchema = z.object({
   refreshAvailableAt: z.string().nullable(),
   /** Set while new accounts wait for "Same account as … or a new account" (`POST /connect/{linkId}/match`); nothing is imported until then. */
   matchLinkId: z.string().nullable(),
+  /** True for the placeholder a restored backup creates: its accounts are there but no bank is connected yet. The screen says "Disconnected: reconnect to resume importing" (R15.5). */
+  restored: z.boolean(),
 }).openapi('BudgetConnection');
 export const ConnectionsResponseSchema = z.object({ connections: z.array(ConnectionSchema), connectionsUsed: z.number().int(), connectionLimit: z.number().int() }).openapi('BudgetConnectionsResponse');
 export const ConnectInputSchema = z.object({ connectionId: z.string().optional() }).openapi('BudgetConnectInput');

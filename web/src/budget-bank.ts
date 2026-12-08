@@ -75,7 +75,7 @@ export function statusChip(c: BankConnection, now = Date.now()): StatusChip {
   if (c.status === 'needs_login') return { key: 'needs_login', text: t('Needs you to sign in again'), attention: true }
   if (c.status === 'revoked') return { key: 'revoked', text: t('Bank access removed'), attention: true }
   if (c.status === 'trouble') return { key: 'trouble', text: t('Having trouble'), attention: true }
-  if (c.status === 'disconnected') return { key: 'disconnected', text: t('Disconnected'), attention: false }
+  if (c.status === 'disconnected') return { key: 'disconnected', text: c.restored ? t('Disconnected: reconnect to resume importing') : t('Disconnected'), attention: false }
   if (c.expiresSoon) return { key: 'expires', text: t('Access ends soon'), attention: true }
   return { key: 'ok', text: c.lastSyncedAt ? t('Up to date (checked {time})', { time: timeAgo(c.lastSyncedAt, now) }) : t('Up to date'), attention: false }
 }
@@ -85,6 +85,7 @@ export function statusHelp(c: BankConnection, bank = c.institutionName): string 
   if (c.status === 'trouble') return t("Having trouble: {bank} isn't responding. We'll keep trying.", { bank })
   if (c.status === 'needs_login') return t('Sign in to {bank} again to keep importing. Nothing you have here is lost.', { bank })
   if (c.status === 'revoked') return t('{bank} no longer lets Kinwall in. Disconnect it and connect it again to keep importing. Its transactions stay in the budget.', { bank })
+  if (c.status === 'disconnected' && c.restored) return t('Connect {bank} again to resume importing. Its transactions stay in the budget.', { bank })
   if (c.status === 'disconnected') return t('Importing has stopped. Its transactions stay in the budget.')
   if (c.expiresSoon) return t("{bank} says Kinwall's access will end soon. Reconnect to keep importing.", { bank })
   return null

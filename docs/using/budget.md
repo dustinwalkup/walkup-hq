@@ -168,6 +168,9 @@ Each bank shows its state in words, with when it was last updated and who added 
 * **Having trouble**: "[bank] isn't responding. We'll keep trying." Kinwall retries on its own.
 * **Disconnected**: importing has stopped; the transactions stay. The bank stays in the list with
   its accounts.
+* **Disconnected: reconnect to resume importing**: the bank came back from a backup. Its accounts
+  and transactions are all here, but no bank is connected yet. Connect the bank again to pick up
+  where the backup left off.
 
 **Last updated** says when Kinwall last heard from the bank. **Refresh** checks one bank for new
 transactions now, once every 15 minutes per bank. Right after a check, **Refresh** is off and says

@@ -31,7 +31,8 @@ let rev = 1
 // Release 2: bank connections. Fake banks only. `?bank=off` shows Plaid not set up; `?bank=full` has every connection used;
 // `?bank=plaid-fails` makes Disconnect say the bank may still list Kinwall (and Refresh not reach the bank);
 // `?bank=left2` has 8 of 10 used; `?bank=revoked` adds a bank whose access was removed; `?bank=expires` makes Harbor Bank's access end soon;
-// `?bank=checked` has Harbor Bank just checked, so Refresh says when it works again.
+// `?bank=checked` has Harbor Bank just checked, so Refresh says when it works again;
+// `?bank=restored` adds a bank that came back from a backup: "Disconnected: reconnect to resume importing".
 let connections: BankConnection[] = []
 let connectionsUsed = 2
 const links = new Map<string, { connectionId: string | null; polls: number; reconnect: string | null; outcome: CheckAnswer['status'] | null }>()
@@ -118,14 +119,14 @@ function seedBank() {
   const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
   connections = [
     {
-      id: 'c-harbor', institutionName: 'Harbor Bank', status: 'ok', expiresSoon: false, lastSyncedAt: ago(12), createdBy: 'm1', refreshAvailableAt: null, matchLinkId: null,
+      id: 'c-harbor', institutionName: 'Harbor Bank', status: 'ok', expiresSoon: false, lastSyncedAt: ago(12), createdBy: 'm1', refreshAvailableAt: null, matchLinkId: null, restored: false,
       accounts: [
         account({ id: 'acct-checking', connectionId: 'c-harbor', institutionName: 'Harbor Bank', name: 'Everyday Checking', mask: '1234' }),
         account({ id: 'acct-savings', connectionId: 'c-harbor', institutionName: 'Harbor Bank', name: 'Rainy Day Savings', mask: '5678', subtype: 'savings', inBudget: false }),
       ],
     },
     {
-      id: 'c-blue', institutionName: 'Blue Credit', status: 'needs_login', expiresSoon: false, lastSyncedAt: ago(60 * 30), createdBy: 'm2', refreshAvailableAt: null, matchLinkId: null,
+      id: 'c-blue', institutionName: 'Blue Credit', status: 'needs_login', expiresSoon: false, lastSyncedAt: ago(60 * 30), createdBy: 'm2', refreshAvailableAt: null, matchLinkId: null, restored: false,
       accounts: [account({ id: 'acct-card', connectionId: 'c-blue', institutionName: 'Blue Credit', name: 'Rewards Card', mask: '4321', type: 'credit', subtype: 'credit card' })],
     },
   ]
@@ -162,10 +163,16 @@ function init() {
   if (bankMode() === 'checked') refreshedAt.set('c-harbor', Date.now() - 3 * 60_000)
   if (bankMode() === 'revoked') {
     connections.push({
-      id: 'c-green', institutionName: 'Green Valley Bank', status: 'revoked', expiresSoon: false, lastSyncedAt: new Date(Date.now() - 86_400_000 * 3).toISOString(), createdBy: 'm1', refreshAvailableAt: null, matchLinkId: null,
+      id: 'c-green', institutionName: 'Green Valley Bank', status: 'revoked', expiresSoon: false, lastSyncedAt: new Date(Date.now() - 86_400_000 * 3).toISOString(), createdBy: 'm1', refreshAvailableAt: null, matchLinkId: null, restored: false,
       accounts: [account({ id: 'acct-green', connectionId: 'c-green', institutionName: 'Green Valley Bank', name: 'Joint Checking', mask: '7788' })],
     })
     connectionsUsed = 3
+  }
+  if (bankMode() === 'restored') {
+    connections.push({
+      id: 'restored:lakeside bank', institutionName: 'Lakeside Bank', status: 'disconnected', expiresSoon: false, lastSyncedAt: null, createdBy: null, refreshAvailableAt: null, matchLinkId: null, restored: true,
+      accounts: [account({ id: 'acct-lakeside', connectionId: 'restored:lakeside bank', institutionName: 'Lakeside Bank', name: 'Family Checking', mask: '4321' })],
+    })
   }
   if (empty) { startMonth = thisMonth; return }
   seedGroups()
@@ -475,7 +482,7 @@ function bankRoute(what: string, method: string, id: string | undefined, action:
     account({ id: uid(), connectionId: cid, institutionName: 'Maple Credit Union', name: 'Family Checking', mask: '9012' }),
     account({ id: uid(), connectionId: cid, institutionName: 'Maple Credit Union', name: 'Rainy Savings', mask: '3456', subtype: 'savings', inBudget: false }),
   ]
-  const conn: BankConnection = { id: cid, institutionName: 'Maple Credit Union', status: 'importing', expiresSoon: false, lastSyncedAt: null, accounts: fresh, createdBy: 'm1', refreshAvailableAt: null, matchLinkId: null }
+  const conn: BankConnection = { id: cid, institutionName: 'Maple Credit Union', status: 'importing', expiresSoon: false, lastSyncedAt: null, accounts: fresh, createdBy: 'm1', refreshAvailableAt: null, matchLinkId: null, restored: false }
   connections.push(conn); link.connectionId = cid; bump()
   const asks = fresh.map(a => ({ plaidAccountId: a.id, name: a.name, mask: a.mask, type: a.type, candidates: disconnected.filter(d => d.subtype === a.subtype).map(candidate) })).filter(a => a.candidates.length)
   if (asks.length) { conn.matchLinkId = id; link.outcome = 'needs_match'; return answer('needs_match', { asks }) }

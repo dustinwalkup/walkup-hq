@@ -17,7 +17,7 @@ const acct = (p: Partial<BudgetAccount> = {}): BudgetAccount => ({
   balanceCents: null, availableCents: null, balanceAt: null, version: 1, ...p,
 })
 const conn = (p: Partial<BankConnection> = {}): BankConnection => ({
-  id: 'c1', institutionName: 'Harbor Bank', status: 'ok', expiresSoon: false, lastSyncedAt: ISO(5), accounts: [acct()], createdBy: 'm1', refreshAvailableAt: null, matchLinkId: null, ...p,
+  id: 'c1', institutionName: 'Harbor Bank', status: 'ok', expiresSoon: false, lastSyncedAt: ISO(5), accounts: [acct()], createdBy: 'm1', refreshAvailableAt: null, matchLinkId: null, restored: false, ...p,
 })
 
 test('WB-10: every connection status is said in words, and the ones that need you are marked', () => {
@@ -29,6 +29,15 @@ test('WB-10: every connection status is said in words, and the ones that need yo
   assert.equal(statusChip(conn({ status: 'disconnected' }), NOW).text, 'Disconnected')
   assert.equal(statusChip(conn({ lastSyncedAt: null }), NOW).text, 'Up to date', 'no time to say yet')
   assert.equal(statusChip(conn({ expiresSoon: true }), NOW).text, 'Access ends soon')
+})
+
+test('WB-10b R15.5: a restored bank says "Disconnected: reconnect to resume importing", and says how; a bank you disconnected says plain "Disconnected"', () => {
+  const restored = conn({ status: 'disconnected', restored: true })
+  assert.deepEqual(statusChip(restored, NOW), { key: 'disconnected', text: 'Disconnected: reconnect to resume importing', attention: false })
+  assert.equal(statusChip(conn({ status: 'disconnected' }), NOW).text, 'Disconnected')
+  assert.equal(statusHelp(restored), 'Connect Harbor Bank again to resume importing. Its transactions stay in the budget.')
+  assert.equal(statusHelp(conn({ status: 'disconnected' })), 'Importing has stopped. Its transactions stay in the budget.')
+  assert.equal(needsReconnect(restored), false, 'Connect a bank is how a restored one comes back, not Reconnect')
 })
 
 test('WB-11: Reconnect shows for a bank that needs sign-in or whose access ends soon, never for a disconnected one', () => {
