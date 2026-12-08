@@ -24,6 +24,7 @@ export const SECURITY_KINDS = [
   'key.created', 'key.renamed', 'key.removed', 'widgets.added', 'widgets.removed',
   'app.connected', 'app.disconnected',
   'pin.set', 'pin.removed',
+  'budget.opened', 'budget.pin_failed', 'budget.pin_set', 'budget.pin_removed',
   'journal.privacy', 'member.grown_up',
   // Written only by an embedding host (entry.ts re-exports recordSecurityEvent): its support's
   // one-time sign-in link issued, canceled, or used to sign in.

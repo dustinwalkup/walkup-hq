@@ -76,6 +76,18 @@ While you have only one passkey and no unused recovery codes, **Access** shows a
 
 Pairing a display creates a **display** key named after the display. It's listed under **Settings → Access → Paired devices**. Removing it there signs the display out. You can also create display keys with `POST /api/keys` for a read-mostly automation.
 
+## Budget on shared screens
+
+[Budget](../settings/general.md) opens straight away on a grown-up's own device (a full-access sign-in that belongs to a grown-up under **Whose device is this?**). On a shared screen, such as a wall display or a sign-in that belongs to nobody, it stays locked until a grown-up opens it with their passkey or the family's **Budget PIN**.
+
+* **Budget PIN.** Set, change or remove it from a grown-up's own device. It's 6 to 12 numbers and kept only as a salted hash: it never appears in an answer, the export or a log. Without a PIN, only a passkey opens Budget. A new PIN ends any wait from wrong tries.
+* **Too many tries.** 5 wrong PINs on one screen, or 20 across the family, within 15 minutes means everyone waits, and Budget says how long. Even the right PIN is refused until then.
+* **A Budget session** is separate from the screen's own sign-in. It opens Budget and nothing else: Settings and other grown-up actions stay closed. It belongs to that screen and is kept only in its memory, so a reload locks it again. It ends after 5 minutes without a tap, 30 minutes in total, or when someone locks it or leaves Budget.
+* **Kids' devices, everyday devices, automation keys and connected apps** can never open a Budget session, whatever PIN or passkey they send.
+* Security activity records when Budget is opened (on which screen, and by which grown-up when a passkey was used), the first wrong PIN of a run, and when the PIN is set, changed or removed. The PIN itself is never recorded.
+
+API: `PUT/DELETE /api/budget/pin`, `POST /api/budget/session/pin`, `POST /api/budget/session/passkey/options` and `/verify`, `DELETE /api/budget/session` (see [REST API](../integrations/rest-api.md)).
+
 ## Sessions and tokens
 
 | Kind | Lifetime |

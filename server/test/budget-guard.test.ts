@@ -7,7 +7,7 @@ import { createApp } from '../src/app.ts';
 import { requireAuth, createApiKey } from '../src/auth.ts';
 import { budgetGuard } from '../src/budget/guard.ts';
 import type { Env } from '../src/env.ts';
-import { setupBudget, callers, callerHeaders, ADMIN } from './budget-helpers.ts';
+import { setupBudget, callers, callerHeaders, openSession, ADMIN } from './budget-helpers.ts';
 
 // What the matrix says for each caller from callers(). `media` is refused before the guard: a media
 // token is never a Bearer (auth.ts), so it gets 401 on any route but an image.
@@ -17,6 +17,11 @@ const EXPECT = {
   automation: 'denied', kidLeo: 'denied', everydayAlex: 'denied', widgets: 'denied', connectedApp: 'denied', mcp: 'denied',
 } as const;
 const OPEN_TO_ANY_SIGNED_IN = new Set(['GET /api/budget/access']); // the guard lets these through to answer
+/** The routes a shared device calls before it has a session (to open one, or to end it): the guard lets
+ * `session-required` callers through to them and still refuses `denied` ones. */
+const OPENS_SESSION = /^\/api\/budget\/session(\/|$)/;
+/** Only a grown-up's own device may set or remove the PIN: the handler refuses a session. */
+const DIRECT_ONLY = new Set(['PUT /api/budget/pin', 'DELETE /api/budget/pin']);
 
 const url = (p: string) => p.replace(/\{[^}]+\}/g, 'x');
 const send = (s: Awaited<ReturnType<typeof setupBudget>>, method: string, path: string, key: string, name?: string, extra: Record<string, string> = {}) =>
@@ -63,6 +68,7 @@ test('route x caller: every /api/budget route in the registry matches the matrix
       if (OPEN_TO_ANY_SIGNED_IN.has(`${method} ${path}`)) { assert.equal(res.status, 200, label); continue; }
       const body = await res.json().catch(() => null) as any;
       if (want === 'denied') { assert.equal(res.status, 403, label); assert.notEqual(body?.locked, true, label); }
+      else if (want === 'session-required' && OPENS_SESSION.test(path)) assert.ok(![401, 403].includes(res.status), `${label}: opens a session, so it needs none (got ${res.status})`);
       else if (want === 'session-required') {
         assert.equal(res.status, 401, label); assert.equal(body?.locked, true, label);
         // A made-up session token doesn't unlock it, and a denied caller's token is never looked at.
@@ -72,6 +78,41 @@ test('route x caller: every /api/budget route in the registry matches the matrix
     }
     assert.ok([401, 403].includes((await send(s, method, path, k.media)).status), `media ${method} ${path}`);
   }
+});
+
+test('route x caller with a valid Budget session: session-required callers reach the handler, everyone else is as before', async () => {
+  const s = await setupBudget();
+  const k = await callers(s);
+  const app = createApp();
+  const routes = app.openAPIRegistry.definitions.filter((d: any) => d.type === 'route' && /^\/api\/budget(\/|$)/.test(d.route.path)).map((d: any) => ({ method: String(d.route.method).toUpperCase(), path: url(d.route.path as string) }));
+  const wallToken = await openSession(s, k.wall);
+  for (const { method, path } of routes) {
+    for (const [name, want] of Object.entries(EXPECT)) {
+      const label = `${name} ${method} ${path}`;
+      const key = k[name as keyof typeof k];
+      if (OPEN_TO_ANY_SIGNED_IN.has(`${method} ${path}`)) continue;
+      if (want === 'session-required') {
+        const token = await openSession(s, key); // a fresh session for this one call: DELETE /session ends it
+        const res = await send(s, method, path, key, name, { 'X-Budget-Session': token });
+        assert.notEqual(res.status, 401, `${label}: a valid session unlocks it`);
+        if (DIRECT_ONLY.has(`${method} ${path}`)) assert.ok([400, 403].includes(res.status), `${label}: never succeeds inside a session (got ${res.status}; an empty body fails validation first)`);
+        else assert.notEqual(res.status, 403, `${label}: the handler runs`);
+      } else {
+        // The wall's token on a caller that isn't the wall: denied stays 403 (GU-03), direct has no use for it.
+        const res = await send(s, method, path, key, name, { 'X-Budget-Session': wallToken });
+        if (want === 'denied') assert.equal(res.status, 403, label);
+        else assert.ok(![401].includes(res.status), `${label}: a direct caller never needed a session`);
+      }
+    }
+  }
+});
+
+test('a session opened on one device does not unlock another', async () => {
+  const s = await setupBudget();
+  const k = await callers(s);
+  const token = await openSession(s, k.wall);
+  for (const other of [k.wallAlexOwned, k.noOwner, k.sharedOwner]) assert.equal((await send(s, 'GET', '/api/budget/rev', other, undefined, { 'X-Budget-Session': token })).status, 401);
+  assert.equal((await send(s, 'GET', '/api/budget/rev', k.wall, undefined, { 'X-Budget-Session': token })).status, 200);
 });
 
 test('every /api/budget route is in the OpenAPI registry (a route without a schema fails)', () => {

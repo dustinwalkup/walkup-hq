@@ -151,8 +151,8 @@ Release 2.
       it; no outgoing webhook is queued after a write.
     - _Requirements: 2.8, 2.9, 7.7, 17.1; design D13, D14_
 
-- [ ] 2. Grown-up sign-in on shared devices _(lane B)_
-  - [ ] 2.1 Add the Budget PIN: set, change and remove _(M)_
+- [x] 2. Grown-up sign-in on shared devices _(lane B)_
+  - [x] 2.1 Add the Budget PIN: set, change and remove _(M)_
     - Tests first:
       - `PUT /pin` and `DELETE /pin` work only from a `direct` caller, never inside a Budget
         session;
@@ -162,7 +162,7 @@ Release 2.
     - Add a `verifyPin` export beside `hashPin` in `quiet-pin.ts`, with no other change.
       Register the security event kinds in `security-events.ts`.
     - _Requirements: 2A.3, 2A.4, 2A.9_
-  - [ ] 2.2 Add Budget sessions: create, check, refresh and end _(M)_
+  - [x] 2.2 Add Budget sessions: create, check, refresh and end _(M)_
     - Tests first:
       - a session is refused on any other key (bound to the device);
       - it ends after 5 minutes idle, after 30 minutes in total, and after `DELETE /session`;
@@ -172,7 +172,7 @@ Release 2.
     - The guard accepts `X-Budget-Session` for `session-required` callers. Purge rows older
       than a day.
     - _Requirements: 2A.6, 2A.7, 2A.8; design D3_
-  - [ ] 2.3 Unlock with the PIN, with rate limits _(M)_
+  - [x] 2.3 Unlock with the PIN, with rate limits _(M)_
     - Tests first:
       - the 6th wrong try on one device within 15 minutes gets 429 with the wait time;
       - 21 wrong tries across devices are refused family-wide;
@@ -180,7 +180,7 @@ Release 2.
       - a `budget.opened` event on success;
       - a `denied` caller (a kid's tablet) is refused even with the right PIN.
     - _Requirements: 2A.2, 2A.5, 2A.9, 2.4_
-  - [ ] 2.4 Unlock with a passkey _(L)_
+  - [x] 2.4 Unlock with a passkey _(L)_
     - Tests first:
       - the options offer only grown-ups' passkeys (and passkeys with no owner);
       - a kid's passkey is refused;
@@ -190,7 +190,7 @@ Release 2.
     - Use `webauthn_challenges` with `kind = 'budget_challenge'`. Reuse the verification code in
       `passkeys.ts` without changing it.
     - _Requirements: 2A.2, 2A.6, 2A.9_
-  - [ ] 2.5 Prove a Budget session opens nothing else _(S)_
+  - [x] 2.5 Prove a Budget session opens nothing else _(S)_
     - Tests for the Appendix A sign-in scenarios:
       - a wall screen with an open Budget session is still refused a parent-only setting;
       - the wall screen's own sign-in can't reach budget data;

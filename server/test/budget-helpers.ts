@@ -9,6 +9,7 @@ import { createApiKey, mediaTokenFor } from '../src/auth.ts';
 import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
 import type { Env } from '../src/env.ts';
 import type { KinwallDb, KinwallStatement } from '../src/db.ts';
+import { __setVerifiers } from '../src/webauthn.ts';
 
 const MIGRATIONS_DIR = path.join(import.meta.dirname, '..', 'migrations');
 export const ADMIN = 'kw_test_admin';
@@ -169,4 +170,45 @@ export function countingDb(db: KinwallDb) {
 /** `SELECT *` straight from a table, to check what is stored at rest. `table` is a trusted literal. */
 export async function rawRows(s: BudgetSetup, table: string): Promise<Record<string, unknown>[]> {
   return (await s.db.prepare(`SELECT * FROM ${table}`).all()).results;
+}
+
+/** The Budget PIN the tests use. */
+export const TEST_PIN = '246810';
+/** Alex's test passkey (owned by a grown-up). */
+export const ALEX_CREDENTIAL = 'cred-alex';
+
+const b64url = (obj: unknown) => Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
+
+/** Inserts a passkey row straight into `passkeys` (`owner`: a member id, or null for no owner). */
+export async function addPasskey(s: BudgetSetup, credentialId: string, owner: string | null, name = 'Test passkey') {
+  await s.db.prepare('INSERT INTO passkeys (id, credential_id, public_key, counter, name, created_at, owner) VALUES (?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(), credentialId, 'AQID', 0, name, new Date().toISOString(), owner).run();
+}
+
+/** The body of `POST /session/passkey/verify` for a challenge: what the app sends after the browser's ceremony.
+ * Tests swap in a fake signature check (`__setVerifiers`), so this only has to name the challenge and the credential. */
+export const passkeyAssertion = (challenge: string, credentialId = ALEX_CREDENTIAL) =>
+  ({ response: { id: credentialId, response: { clientDataJSON: b64url({ type: 'webauthn.get', challenge, origin: 'http://localhost' }) } } });
+
+/** Opens a Budget session for a session-eligible key and returns the token.
+ * `pin`: sets the Budget PIN first when none is set (from the setup key), then unlocks with it.
+ * `passkey`: adds Alex's passkey when none exists, fakes the signature check, then runs the unlock.
+ * Passkey tests that use this must call `__resetVerifiers()` when done. */
+export async function openSession(s: BudgetSetup, key: string, method: 'pin' | 'passkey' = 'pin'): Promise<string> {
+  if (method === 'pin') {
+    if (!(await s.db.prepare("SELECT 1 AS x FROM settings WHERE key = 'budgetPinHash'").first())) {
+      const set = await s.req('/api/budget/pin', 'PUT', { pin: TEST_PIN }, ADMIN);
+      assert.equal(set.status, 204, JSON.stringify(set.json));
+    }
+    const r = await s.req('/api/budget/session/pin', 'POST', { pin: TEST_PIN }, key);
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    return r.json.token as string;
+  }
+  if (!(await s.db.prepare('SELECT 1 AS x FROM passkeys WHERE credential_id = ?').bind(ALEX_CREDENTIAL).first())) await addPasskey(s, ALEX_CREDENTIAL, s.alex.id, "Alex's passkey");
+  __setVerifiers({ authentication: (async () => ({ verified: true, authenticationInfo: { newCounter: 7 } })) as never });
+  const options = await s.req('/api/budget/session/passkey/options', 'POST', {}, key);
+  assert.equal(options.status, 200, JSON.stringify(options.json));
+  const r = await s.req('/api/budget/session/passkey/verify', 'POST', passkeyAssertion(options.json.challenge), key);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  return r.json.token as string;
 }

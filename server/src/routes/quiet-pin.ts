@@ -44,6 +44,9 @@ export async function pinMatches(pin: string, stored: string): Promise<boolean> 
   return timingSafeEqual(await derive(pin, salt, Number(iter)), hash);
 }
 
+/** The name Budget's PIN uses for the same check (budget/pin.ts). */
+export const verifyPin = pinMatches;
+
 const PinBody = z.object({ pin: z.string().regex(/^\d{4,8}$/, 'must be 4 to 8 digits') }).openapi('QuietPin');
 const OkSchema = z.object({ ok: z.boolean() });
 const parentOnly = stored('error', "The PIN is set from a parent's own device");

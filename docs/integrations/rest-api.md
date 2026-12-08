@@ -65,6 +65,7 @@ General API calls aren't rate-limited. Only credential guessing is. "Per address
 | Passkey login | 20 per 10 minutes per address |
 | Recovery-code login | 10 per hour per address, 30 per hour overall |
 | Night PIN check | 5 wrong tries per device and 30 for the whole family per 15 minutes (429) |
+| Budget PIN check (`POST /api/budget/session/pin`) | 5 wrong tries per device and 20 for the whole family per 15 minutes (429 with `waitMinutes` and a `Retry-After` header) |
 | Shared recipe pages and photos (`/r/*`) | 120 per minute per address |
 | Google Photos pictures (`GET /api/google-photos/next`) | 300 per hour per key |
 | Connecting Google Photos | 20 per hour |
@@ -170,7 +171,7 @@ The timestamps follow the same device visibility rules as the returned doses.
 
 * `limit`: 1 to 100, 20 by default. `before`: an event's `id`, for the page after it.
 * `q`: only events whose `summary`, `device`, or who did it (a member's name, or a device's or app's name) contains it, ignoring case. `kinds`: only these kinds, comma-separated (`kinds=signin.passkey,signin.recovery,signout`); an unknown kind gets 400. Both work with `before`, so a search pages through the whole log.
-* `kind`: `passkey.added`, `passkey.renamed`, `passkey.removed`, `signin.passkey`, `signin.recovery`, `signout`, `recovery.generated`, `device.paired`, `device.owner`, `key.created`, `key.removed`, `widgets.added`, `widgets.removed`, `app.connected`, `app.disconnected`, `pin.set`, `pin.removed`, `journal.privacy`, `member.grown_up`, or `support.link_issued`, `support.link_revoked` and `support.signin` (written by a host whose support can sign in to help). New kinds may be added; show `summary` for any you don't know.
+* `kind`: `passkey.added`, `passkey.renamed`, `passkey.removed`, `signin.passkey`, `signin.recovery`, `signout`, `recovery.generated`, `device.paired`, `device.owner`, `key.created`, `key.removed`, `widgets.added`, `widgets.removed`, `app.connected`, `app.disconnected`, `pin.set`, `pin.removed`, `budget.opened`, `budget.pin_failed`, `budget.pin_set`, `budget.pin_removed`, `journal.privacy`, `member.grown_up`, or `support.link_issued`, `support.link_revoked` and `support.signin` (written by a host whose support can sign in to help). New kinds may be added; show `summary` for any you don't know.
 * `summary`: what happened, in plain words (`Passkey "iPhone" added`). `by`: `{ memberId, label }` (a member, or a device's or app's name), or `null` when nobody is known (the setup key, a recovery code). `device`: the name of the passkey, key, device or app. `detail`: a few extras, like `{ remaining: 7 }` on a recovery-code sign-in.
 * Never holds keys, tokens, codes, PINs or credential IDs. Kept a year, up to the newest 500 of each kind (for events about a member, the newest 500 about each member), so a flood of one kind can't push out another.
 * Not sent to webhooks, not in MCP, and not in the [export](../your-data/export-import.md).

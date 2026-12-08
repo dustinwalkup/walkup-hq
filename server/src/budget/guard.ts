@@ -5,6 +5,7 @@ import type { Context, Next } from 'hono';
 import { isConnectedApp, ownDevice, requestKey, type ResolvedKey } from '../auth.ts';
 import type { Env } from '../env.ts';
 import { readFeatures } from '../routes/settings.ts';
+import { checkBudgetSession, SESSION_HEADER } from './session.ts';
 import type { BudgetAccess, BudgetLocked } from './types.ts';
 
 /** What the decision looks at, gathered from the request by `budgetGuard`. */
@@ -41,11 +42,16 @@ export async function accessFor(c: Context<{ Bindings: Env }>): Promise<AccessDe
   return budgetAccess({ key, connectedApp: await isConnectedApp(c), ownerIsGrownUp: key?.scope === 'admin' ? (await ownDevice(c)) !== null : false });
 }
 
-/** Whether this request carries a live Budget session bound to this key. Task 2.2 puts the lookup
- * of `X-Budget-Session` here (budget_sessions); until then nothing can unlock a shared device. */
-export async function budgetSessionOk(_c: Context<{ Bindings: Env }>, _keyId: string | undefined): Promise<boolean> {
-  return false;
+/** Whether this request carries a live Budget session bound to this key (`X-Budget-Session`,
+ * looked up by its hash in budget_sessions; budget/session.ts has the rules). */
+export async function budgetSessionOk(c: Context<{ Bindings: Env }>, keyId: string | undefined): Promise<boolean> {
+  const token = c.req.header(SESSION_HEADER);
+  return !!token && !!keyId && (await checkBudgetSession(c.env.DB, token, keyId)) !== null;
 }
+
+/** The routes that open or end a session: a shared device has no session yet when it calls them, so
+ * the session check can't apply. A `denied` caller is still refused. */
+const OPENS_SESSION = (c: Context) => /^\/api\/budget\/session(\/|$)/.test(c.req.path);
 
 /** Routes any signed-in key may call: they exist to say what the key may do. */
 const ANSWERS_EVERYONE = (c: Context) => c.req.method === 'GET' && c.req.path === '/api/budget/access';
@@ -60,6 +66,6 @@ export async function budgetGuard(c: Context<{ Bindings: Env }>, next: Next) {
   if (ANSWERS_EVERYONE(c)) return next();
   const { access } = await accessFor(c);
   if (access === 'denied') return c.json({ error: "Budget isn't open to this device" }, 403);
-  if (access === 'session-required' && !(await budgetSessionOk(c, (await requestKey(c))?.id))) return c.json(LOCKED, 401);
+  if (access === 'session-required' && !OPENS_SESSION(c) && !(await budgetSessionOk(c, (await requestKey(c))?.id))) return c.json(LOCKED, 401);
   return next();
 }
