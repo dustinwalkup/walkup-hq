@@ -140,8 +140,7 @@ test('GET /rev and GET /settings answer a grown-up and follow the guard', async 
   assert.deepEqual((await s.req('/api/budget/rev')).json, { rev: 0 });
   const st = await s.req('/api/budget/settings');
   assert.equal(st.status, 200);
-  assert.deepEqual(st.json, { startMonth: null, connectionsUsed: 0, connectionLimit: 10, plaidConfigured: false });
-  await s.db.prepare("INSERT INTO settings (key, value) VALUES ('budgetStartMonth', '2026-01'), ('budgetConnectionsCreated', '3')").run();
+  assert.deepEqual(st.json, { startMonth: new Date().toISOString().slice(0, 7), connectionsUsed: 0, connectionLimit: 10, plaidConfigured: false }, 'the start month defaults to the month Budget was first used (task 4.3)');
   const p = await setupBudget({ plaid: true, env: { BUDGET_CONNECTION_LIMIT: '4' } });
   await p.db.prepare("INSERT INTO settings (key, value) VALUES ('budgetStartMonth', '2026-01'), ('budgetConnectionsCreated', '3')").run();
   assert.deepEqual((await p.req('/api/budget/settings')).json, { startMonth: '2026-01', connectionsUsed: 3, connectionLimit: 4, plaidConfigured: true });

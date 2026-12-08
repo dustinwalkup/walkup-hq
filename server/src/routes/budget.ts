@@ -7,6 +7,7 @@ import { ErrorSchema } from '../schemas.ts';
 import { accessFor, budgetGuard } from '../budget/guard.ts';
 import { BudgetAccessResponseSchema, BudgetLockedSchema, BudgetSettingsSchema, RevSchema } from '../budget/types.ts';
 import { readRev } from '../budget/db.ts';
+import { readBudgetSettings } from '../budget/plan.ts';
 import { budgetSessionRoutes } from './budget-session.ts';
 import { budgetPlanRoutes } from './budget-plan.ts';
 import { budgetTransactionsRoutes } from './budget-transactions.ts';
@@ -75,19 +76,7 @@ budgetRoutes.openapi(
       ...budgetGuardResponses,
     },
   }),
-  async (c) => {
-    const rows = (await c.env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('budgetStartMonth', 'budgetConnectionsCreated')").all<{ key: string; value: string }>()).results;
-    const val = (k: string) => rows.find((r) => r.key === k)?.value;
-    // PLAID_* and BUDGET_CONNECTION_LIMIT join env.ts in the Plaid task; read here without touching that shared file.
-    const env = c.env as unknown as Record<string, unknown>;
-    const limit = Number(env.BUDGET_CONNECTION_LIMIT);
-    return c.json({
-      startMonth: val('budgetStartMonth') ?? null,
-      connectionsUsed: Number(val('budgetConnectionsCreated')) || 0,
-      connectionLimit: Number.isInteger(limit) && limit > 0 ? limit : 10,
-      plaidConfigured: !!(env.PLAID_CLIENT_ID && env.PLAID_SECRET),
-    }, 200);
-  },
+  async (c) => c.json(await readBudgetSettings(c.env), 200),
 );
 
 budgetRoutes.route('/', budgetSessionRoutes);

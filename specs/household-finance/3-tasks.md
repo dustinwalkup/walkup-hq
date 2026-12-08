@@ -197,8 +197,8 @@ Release 2.
       - Leo's tablet is refused whatever happens elsewhere.
     - _Requirements: 2.4, 2A.6; Appendix A_
 
-- [ ] 3. Budget math and rules, pure and shared _(lane C; can start once 1.3 has landed)_
-  - [ ] 3.1 Implement `math.ts`: month view accounting _(L)_
+- [x] 3. Budget math and rules, pure and shared _(lane C; can start once 1.3 has landed)_
+  - [x] 3.1 Implement `math.ts`: month view accounting _(L)_
     - Tests first, one per rule in "Month view accounting", plus the Appendix A "Counting money"
       scenarios:
       - pending counts zero in every total and feeds only the pending line, whether it is
@@ -213,7 +213,7 @@ Release 2.
       - `budgetMonthOf()` uses the authorized date, then the date;
       - whole cents only.
     - _Requirements: 6.2, 6.3, 6.6, 6.7, 8.3, 8.4, 8.6, 9.1–9.4, 9.7, 9.8, 13.2–13.4; design D19_
-  - [ ] 3.2 Implement merchant rules in `classify.ts` _(M)_
+  - [x] 3.2 Implement merchant rules in `classify.ts` _(M)_
     - Tests first:
       - "is" and "contains", ignoring case, on merchant or description;
       - an optional account;
@@ -222,26 +222,26 @@ Release 2.
       - a refund from a merchant lands where its purchases do;
       - a disabled rule (archived category) never matches.
     - _Requirements: 11.1, 11.2, 11.3, 11.6, 11.7_
-  - [ ] 3.3 Implement split checks _(S)_
+  - [x] 3.3 Implement split checks _(S)_
     - Tests first:
       - parts must add up exactly, and the error gives the difference;
       - money out into an income category is refused;
       - a split may combine both;
       - parts may differ from the amount only on a row in review.
     - _Requirements: 10.3, 13.5; design D19_
-  - [ ] 3.4 Copy `math.ts` to `web/src/budget-math.ts` _(S)_
+  - [x] 3.4 Copy `math.ts` to `web/src/budget-math.ts` _(S)_
     - Add a test that fails when the two files differ, the same way `upkeep-rules.ts` is
       checked.
     - _Requirements: 8.3; design D15_
 
-- [ ] 4. Categories, plans and the month view API _(lane C; after 1 has landed)_
-  - [ ] 4.1 Add the starter list and `POST /setup` _(S)_
+- [x] 4. Categories, plans and the month view API _(lane C; after 1 has landed)_
+  - [x] 4.1 Add the starter list and `POST /setup` _(S)_
     - Tests first:
       - the starter list matches R7.1 exactly, with the names as `msg()` constants;
       - "start empty" creates only one income group;
       - running setup twice does nothing the second time.
     - _Requirements: 7.1, 7.3_
-  - [ ] 4.2 Add groups and categories: create, rename, reorder, move, emoji, archive, delete _(M)_
+  - [x] 4.2 Add groups and categories: create, rename, reorder, move, emoji, archive, delete _(M)_
     - Tests first:
       - deleting a category with no transactions or plans deletes it;
       - a used one is archived instead, and stays visible in past months;
@@ -250,12 +250,12 @@ Release 2.
       - archiving turns its rules off;
       - stale versions get 409.
     - _Requirements: 7.2–7.6, 11.6, 2.9_
-  - [ ] 4.3 Add the start month setting _(S)_
+  - [x] 4.3 Add the start month setting _(S)_
     - Tests first: it defaults to the month Budget was turned on; it can be at most one month
       earlier; months before it aren't offered.
     - Docs: `docs/settings/` (start month).
     - _Requirements: 7.7, 8.1_
-  - [ ] 4.4 Add the month view, start-a-month and plans _(L)_
+  - [x] 4.4 Add the month view, start-a-month and plans _(L)_
     - Tests first:
       - `GET /months/{m}` returns the 4 reads from one batch, with no decryption;
       - "Copy last month's plan" and "Start from zero";

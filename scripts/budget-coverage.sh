@@ -31,7 +31,7 @@ run() {
   done
   if [ $found -eq 0 ]; then echo "== $label: no Budget source files yet, skipped"; return; fi
   [ "$dir" = server ] && imp=(--import ./test/offline.ts)
-  local args=(--test "${imp[@]}" --experimental-test-coverage "${inc[@]}" --test-coverage-lines="$lines")
+  local args=(--test ${imp[@]+"${imp[@]}"} --experimental-test-coverage "${inc[@]}" --test-coverage-lines="$lines")
   [ -n "$branches" ] && args+=(--test-coverage-branches="$branches")
   echo "== $label: lines >= $lines%${branches:+, branches >= $branches%}"
   ran=1

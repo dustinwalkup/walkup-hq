@@ -212,3 +212,29 @@ export async function openSession(s: BudgetSetup, key: string, method: 'pin' | '
   assert.equal(r.status, 200, JSON.stringify(r.json));
   return r.json.token as string;
 }
+
+/** Inserts `n` rows for a month straight into the tables (details stay unsealed: the cost tests read
+ * none). Cycles through sorted, unsorted, pending and split rows. Makes an income group with one
+ * category and a spending group with two first. Returns their ids. */
+export async function seedMonth(s: BudgetSetup, n: number, month = '2026-12') {
+  const now = '2026-12-01T00:00:00.000Z';
+  const ids = { income: 'seed-income', spending: 'seed-spending', pay: 'seed-pay', food: 'seed-food', fun: 'seed-fun' };
+  const st: ReturnType<typeof s.db.prepare>[] = [
+    s.db.prepare("INSERT INTO budget_groups (id, name, kind, sort, created_at, updated_at) VALUES (?, 'Income', 'income', 0, ?, ?), (?, 'Everyday', 'spending', 1, ?, ?)").bind(ids.income, now, now, ids.spending, now, now),
+    s.db.prepare("INSERT INTO budget_categories (id, group_id, name, sort, created_at, updated_at) VALUES (?, ?, 'Pay', 0, ?, ?), (?, ?, 'Food', 0, ?, ?), (?, ?, 'Fun', 1, ?, ?)")
+      .bind(ids.pay, ids.income, now, now, ids.food, ids.spending, now, now, ids.fun, ids.spending, now, now),
+  ];
+  const split = (id: string, tid: string, cat: string, cents: number) => s.db.prepare('INSERT INTO budget_splits (id, transaction_id, category_id, amount_cents) VALUES (?, ?, ?, ?)').bind(id, tid, cat, cents);
+  for (let i = 0; i < n; i++) {
+    const id = `seed-t${i}`;
+    const kind = i % 4; // 0 sorted, 1 unsorted, 2 pending, 3 split
+    const cents = [1, 10, 33][i % 3];
+    const amount = kind === 3 ? cents + 100 : cents;
+    st.push(s.db.prepare('INSERT INTO budget_transactions (id, source, pending, amount_cents, date, budget_month, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, 'manual', kind === 2 ? 1 : 0, amount, `${month}-15`, month, kind === 1 ? 'uncategorized' : 'categorized', now, now));
+    if (kind === 0 || kind === 2) st.push(split(`${id}-a`, id, ids.food, amount));
+    if (kind === 3) { st.push(split(`${id}-a`, id, ids.food, cents)); st.push(split(`${id}-b`, id, ids.fun, 100)); }
+  }
+  await s.db.batch(st);
+  return { ids, rows: n };
+}

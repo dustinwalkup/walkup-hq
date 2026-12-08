@@ -121,10 +121,13 @@ export const CategoryPatchSchema = z.object({
 }).openapi('BudgetCategoryPatch');
 export const GroupsResponseSchema = z.object({ groups: z.array(GroupSchema), categories: z.array(CategorySchema) }).openapi('BudgetGroupsResponse');
 export const SetupInputSchema = z.object({ starter: z.boolean() }).openapi('BudgetSetupInput');
+/** A removed group or category is deleted, or archived instead when it has history (R7.4, R7.5). */
+export const DeleteResultSchema = z.object({ result: z.enum(['deleted', 'archived']) }).openapi('BudgetDeleteResult');
 
 // --- Months and plans ----------------------------------------------------------------------------
 
-export const PlanInputSchema = z.object({ plannedCents: CentsSchema.min(0).max(MAX_PLAN_CENTS), version: Version }).openapi('BudgetPlanInput');
+/** `version` is the plan's version from the month view (`planVersion`); leave it out when the category has no plan row yet. */
+export const PlanInputSchema = z.object({ plannedCents: CentsSchema.min(0).max(MAX_PLAN_CENTS), version: Version.optional() }).openapi('BudgetPlanInput');
 export const MonthStartInputSchema = z.object({ copyFrom: MonthSchema.optional() }).openapi('BudgetMonthStartInput');
 const CountAmount = z.object({ count: z.number().int(), cents: CentsSchema });
 export const MonthCategorySchema = z.object({

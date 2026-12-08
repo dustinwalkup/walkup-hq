@@ -34,7 +34,8 @@ test('plan input: whole cents from 0 to $10,000,000 and a version', () => {
   assert.ok(PlanInputSchema.parse({ plannedCents: 1_000_000_000, version: 1 }));
   assert.equal(PlanInputSchema.safeParse({ plannedCents: -1, version: 1 }).success, false);
   assert.equal(PlanInputSchema.safeParse({ plannedCents: 1_000_000_001, version: 1 }).success, false);
-  assert.equal(PlanInputSchema.safeParse({ plannedCents: 100 }).success, false);
+  assert.equal(PlanInputSchema.safeParse({ plannedCents: 100 }).success, true, 'no version: the category has no plan row yet');
+  assert.equal(PlanInputSchema.safeParse({ plannedCents: 100, version: 0 }).success, false);
 });
 
 test('group, category, setup and month-start inputs', () => {
