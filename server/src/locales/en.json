@@ -249,6 +249,7 @@
   "error|{what} is too large": "{what} is too large",
   "error|{what} must be a public https address": "{what} must be a public https address",
   "error|{what} redirected too many times": "{what} redirected too many times",
+  "error|{who} changed this since you opened it.": "{who} changed this since you opened it.",
   "error|A calendar activity needs an exact date, time and time zone.": "A calendar activity needs an exact date, time and time zone.",
   "error|A calendar leg needs exact endpoint dates, times and time zones.": "A calendar leg needs exact endpoint dates, times and time zones.",
   "error|A care arrangement already belongs to another trip.": "A care arrangement already belongs to another trip.",

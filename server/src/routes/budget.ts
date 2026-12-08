@@ -5,7 +5,8 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { createRouter } from '../router.ts';
 import { ErrorSchema } from '../schemas.ts';
 import { accessFor, budgetGuard } from '../budget/guard.ts';
-import { BudgetAccessResponseSchema, BudgetLockedSchema } from '../budget/types.ts';
+import { BudgetAccessResponseSchema, BudgetLockedSchema, BudgetSettingsSchema, RevSchema } from '../budget/types.ts';
+import { readRev } from '../budget/db.ts';
 import { budgetSessionRoutes } from './budget-session.ts';
 import { budgetPlanRoutes } from './budget-plan.ts';
 import { budgetTransactionsRoutes } from './budget-transactions.ts';
@@ -43,6 +44,49 @@ budgetRoutes.openapi(
       c.env.DB.prepare('SELECT 1 AS x FROM passkeys LIMIT 1').first(),
     ]);
     return c.json({ access, pinSet: !!pin, passkeys: !!passkey, enabled: true }, 200);
+  },
+);
+
+budgetRoutes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/api/budget/rev',
+    tags: ['Budget'],
+    summary: 'The Budget change counter, for live refresh',
+    description: 'Goes up with every Budget change. An open Budget screen polls it and reloads when it moves. Budget changes never raise the main change counter or send webhooks.',
+    security: [{ Bearer: [] }],
+    responses: {
+      200: { description: 'ok', content: { 'application/json': { schema: RevSchema } } },
+      ...budgetGuardResponses,
+    },
+  }),
+  async (c) => c.json({ rev: await readRev(c.env.DB) }, 200),
+);
+
+budgetRoutes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/api/budget/settings',
+    tags: ['Budget'],
+    summary: 'Budget settings: start month, bank connections used, and whether Plaid is set up',
+    security: [{ Bearer: [] }],
+    responses: {
+      200: { description: 'ok', content: { 'application/json': { schema: BudgetSettingsSchema } } },
+      ...budgetGuardResponses,
+    },
+  }),
+  async (c) => {
+    const rows = (await c.env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('budgetStartMonth', 'budgetConnectionsCreated')").all<{ key: string; value: string }>()).results;
+    const val = (k: string) => rows.find((r) => r.key === k)?.value;
+    // PLAID_* and BUDGET_CONNECTION_LIMIT join env.ts in the Plaid task; read here without touching that shared file.
+    const env = c.env as unknown as Record<string, unknown>;
+    const limit = Number(env.BUDGET_CONNECTION_LIMIT);
+    return c.json({
+      startMonth: val('budgetStartMonth') ?? null,
+      connectionsUsed: Number(val('budgetConnectionsCreated')) || 0,
+      connectionLimit: Number.isInteger(limit) && limit > 0 ? limit : 10,
+      plaidConfigured: !!(env.PLAID_CLIENT_ID && env.PLAID_SECRET),
+    }, 200);
   },
 );
 

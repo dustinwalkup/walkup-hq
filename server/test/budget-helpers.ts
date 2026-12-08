@@ -8,6 +8,7 @@ import { createApp } from '../src/app.ts';
 import { createApiKey, mediaTokenFor } from '../src/auth.ts';
 import { openDb, applyMigrations } from '../src/d1-sqlite.ts';
 import type { Env } from '../src/env.ts';
+import type { KinwallDb, KinwallStatement } from '../src/db.ts';
 
 const MIGRATIONS_DIR = path.join(import.meta.dirname, '..', 'migrations');
 export const ADMIN = 'kw_test_admin';
@@ -139,4 +140,33 @@ export function plaidFake(_s?: BudgetSetup) {
     unused: () => [...queues.values()].reduce((n, q) => n + q.length, 0),
     restore() { globalThis.fetch = previous; },
   };
+}
+
+/** Wraps a database and counts the calls the code under test makes: single `run/all/first` calls and
+ * `batch()` calls (a batch counts once, like D1 bills it), and records the SQL of each. Use the
+ * returned `db` in place of `env.DB`, or pass it to a helper directly. */
+export function countingDb(db: KinwallDb) {
+  const stats = { calls: 0, batches: 0, sql: [] as string[], batchSql: [] as string[][] };
+  const wrapStatement = (st: KinwallStatement, sql: string): KinwallStatement => ({
+    bind: (...v: unknown[]) => wrapStatement(st.bind(...v), sql),
+    first: ((...a: unknown[]) => { stats.calls++; stats.sql.push(sql); return (st.first as (...x: unknown[]) => unknown)(...a); }) as KinwallStatement['first'],
+    all: (() => { stats.calls++; stats.sql.push(sql); return st.all(); }) as KinwallStatement['all'],
+    run: (() => { stats.calls++; stats.sql.push(sql); return st.run(); }) as KinwallStatement['run'],
+    // @ts-expect-error carried so batch() can hand the original statement to the real database
+    __sql: sql, __inner: st,
+  });
+  const wrapped: KinwallDb = {
+    prepare: (sql) => wrapStatement(db.prepare(sql), sql),
+    batch: ((statements: KinwallStatement[]) => {
+      stats.batches++;
+      stats.batchSql.push(statements.map((s) => (s as unknown as { __sql: string }).__sql));
+      return db.batch(statements.map((s) => (s as unknown as { __inner: KinwallStatement }).__inner));
+    }) as KinwallDb['batch'],
+  };
+  return { db: wrapped, stats, reset() { stats.calls = 0; stats.batches = 0; stats.sql.length = 0; stats.batchSql.length = 0; } };
+}
+
+/** `SELECT *` straight from a table, to check what is stored at rest. `table` is a trusted literal. */
+export async function rawRows(s: BudgetSetup, table: string): Promise<Record<string, unknown>[]> {
+  return (await s.db.prepare(`SELECT * FROM ${table}`).all()).results;
 }

@@ -85,7 +85,7 @@ Release 2.
       (test plan, section 4). Later tasks extend it.
     - _Requirements: 21.1, 21.3_
 
-- [ ] 1. Foundation: switch, schema, encryption and the guard _(lane A)_
+- [x] 1. Foundation: switch, schema, encryption and the guard _(lane A)_
   - [x] 1.1 Add the `features.budget` switch, off by default _(S)_
     - Tests first: the default is `false` for new and existing families; the setting round-trips
       through the settings API.
@@ -141,7 +141,7 @@ Release 2.
       Assert the result matches the matrix. A route added later is covered with no test change,
       and a route missing from the registry fails the test.
     - _Requirements: 2.6, 2.4, 2.5_
-  - [ ] 1.8 Add `budget/db.ts`: one write helper with the change counter and version checks _(M)_
+  - [x] 1.8 Add `budget/db.ts`: one write helper with the change counter and version checks _(M)_
     - `budgetBatch()` adds the `budgetRev` bump to every write batch. `updateVersioned()` runs
       `UPDATE … WHERE version = ?` and returns 409 with the current row and "[name] changed this
       since you opened it".
