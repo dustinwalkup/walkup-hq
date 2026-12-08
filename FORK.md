@@ -51,6 +51,10 @@ Walkup HQ adds a Household Finance feature, Budget, that upstream doesn't have. 
     `docs/integrations/rest-api.md` (the Refresh and webhook rate limits).
   - Bank screens and docs (task 10): no new shared web files; the Accounts tab, `budget-bank.ts`, Undo match in the Sort sheet and the demo's bank flows live in
     `budget*` files, plus the generated `web/src/locales/*.json`. `docs/self-hosting/configuration.md` and `cloudflare.md` gain the webhook, sandbox-test and secrets notes.
+  - Export, import and delete all (task 11, lane I): `server/src/routes/data.ts` (one import, an optional `budget` key in
+    `ExportSchema`, one line in the export answer and one in the import before `db.batch(writes)`), `web/src/Settings.tsx`
+    (one import and three lines in `YourDataSection.download()` that ask before saving a file with Budget data),
+    `docs/your-data/export-import.md` and `deleting-everything.md`.
   - Also shared and not listed above: `docs/SUMMARY.md` (the Budget page link), `server/test/features.test.ts` and `web/test/featureConfig.test.ts` (the new feature name).
   - Web screen (task 6): `web/src/App.tsx` (nav item, lazy loader, route, `featureRedirect`, the locked-entry hint; about 15 lines),
     `web/src/api.ts` (`export { req as request }`, the `api/budget` mock dispatch, and the server's JSON answer kept on `ApiError.body`),

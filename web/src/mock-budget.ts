@@ -271,6 +271,7 @@ export async function mockBudgetRequest(path: string, options: RequestInit & { h
   if (accessAnswer().access === 'session-required' && (!token || headers['X-Budget-Session'] !== token)) throw fail(401, say('Sign in to open Budget.'), { error: 'Sign in to open Budget.', locked: true })
 
   if (what === 'rev') return { rev }
+  if (!what && method === 'DELETE') { groups = []; categories = []; plans.clear(); months.clear(); transactions = []; rules = []; connections = []; pinSet = false; token = null; bump(); return { deleted: true, couldNotRemove: [], message: 'All budget data is deleted.' } } // Delete all (task 11.3)
   if (what === 'settings') {
     if (method === 'PATCH') { startMonth = body.startMonth; bump() }
     return { startMonth, connectionsUsed, connectionLimit: 10, plaidConfigured: bankMode() !== 'off' }

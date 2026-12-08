@@ -223,9 +223,18 @@ access is stored encrypted and is never shown or put in a backup. See
   be one month earlier.
 * **Budget PIN**: a PIN of 6 to 12 digits for opening Budget on shared screens. Set, change or
   remove it only on your own device.
+* **Delete all budget data** (at the bottom): removes every bank at Plaid, every saved bank
+  sign-in, and all accounts, transactions, categories, plans and rules, the start month and the
+  PIN. It works while Budget is off. Only the count of bank connections used stays. Export first
+  if you want a copy.
 
 ## Your data
 
 Budget keeps what you enter in its own tables. Names, notes and rule text are encrypted at rest.
 See [Privacy](../your-data/privacy.md). Nothing from Budget is stored for offline use in the
 browser, and a shared screen's Budget session lives only in memory.
+
+The family export includes Budget when a grown-up downloads it from their own device (or a shared
+screen with Budget open). The file holds your bank transactions in plain words, so keep it safe;
+Kinwall asks before saving it. Importing it brings every bank back as disconnected: reconnect each
+one in **Accounts**, and nothing is added twice. See [Export and import](../your-data/export-import.md).

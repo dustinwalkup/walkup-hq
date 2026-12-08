@@ -26,6 +26,9 @@ export async function budgetBatch<T = unknown>(db: KinwallDb, statements: Kinwal
   return results.slice(0, statements.length);
 }
 
+/** The change-counter bump as a statement, for a caller that builds its own batch (the import in export.ts). */
+export const bumpRev = (db: KinwallDb): KinwallStatement => db.prepare(BUMP);
+
 /** The current change counter (0 before the first write). */
 export async function readRev(db: KinwallDb): Promise<number> {
   const row = await db.prepare("SELECT value FROM settings WHERE key = 'budgetRev'").first<{ value: string }>();

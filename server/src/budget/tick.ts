@@ -5,6 +5,7 @@
 import type { Env } from '../env.ts';
 import { readFeatures } from '../routes/settings.ts';
 import { plaidConfigured } from './plaid.ts';
+import { purgeBudget, purgeDue } from './purge.ts';
 import { runBudgetSync } from './sync.ts';
 
 /** The Cloudflare cron that wakes the importer (wrangler.toml lists it next to Kinwall's own). */
@@ -24,6 +25,8 @@ const runDue: SyncRunner = async (env, now) => { await runBudgetSync(env, now); 
 export async function budgetTick(env: Env, now: Date = new Date(), run: SyncRunner = runDue): Promise<boolean> {
   if (!plaidConfigured(env)) return false;
   if (!(await readFeatures(env.DB)).budget) return false;
+  // A few times a day: tidy up what ran out. Never stops the import.
+  if (purgeDue(now)) await purgeBudget(env.DB, now).catch((e) => console.error('budget: housekeeping failed:', e instanceof Error ? e.name : 'error'));
   await run(env, now);
   return true;
 }

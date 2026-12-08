@@ -24,6 +24,7 @@ None of these is ever returned by the API. Error messages have secrets redacted.
 
 * **Who can open it:** a grown-up's own device. A shared screen opens it only with a grown-up's passkey or the Budget PIN (see [Budget on shared screens](../using/sign-in-and-security.md#budget-on-shared-screens)); that sign-in lives in memory only.
 * **What never leaves Budget:** webhooks, the MCP server, connected apps, the snapshot, the Board, the Newscast, Insights, profiles, notifications and push text, share links and weekly planning carry nothing from Budget, not even that something changed.
+* **Your own backup:** the [export file](export-import.md) holds the budget in plain words, for a grown-up's own device only, and never a bank access credential, a Plaid id, the Plaid keys or the Budget PIN. [Delete all budget data](deleting-everything.md#delete-only-the-budget) removes everything, at Plaid too.
 * **The offline cache:** Budget's answers are never kept for offline use in the browser.
 * **Logs:** Budget request and response bodies, amounts, merchant names and notes are never written to the server logs.
 

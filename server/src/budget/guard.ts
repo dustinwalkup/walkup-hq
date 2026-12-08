@@ -61,13 +61,16 @@ const ANSWERS_EVERYONE = (c: Context) => c.req.method === 'GET' && c.req.path ==
  * /api/budget is exempt. */
 const PLAID_WEBHOOK = (c: Context) => c.req.method === 'POST' && c.req.path === '/api/budget/plaid/webhook';
 
+/** "Delete all budget data" works while Budget is off (R16.4); the rest of the matrix still applies to it. */
+const DELETE_ALL = (c: Context) => c.req.method === 'DELETE' && c.req.path === '/api/budget';
+
 export const LOCKED: BudgetLocked = { error: 'Sign in to open Budget', locked: true };
 
 /** On every /api/budget/* route: 404 while the switch is off (R1.3), then the matrix. A `denied`
  * caller gets 403 and never reaches a handler; `session-required` without a live session gets
  * 401 `{ locked: true }` so the screen clears itself (R2A.8). */
 export async function budgetGuard(c: Context<{ Bindings: Env }>, next: Next) {
-  if (!(await readFeatures(c.env.DB)).budget) return c.json({ error: 'Not found' }, 404);
+  if (!DELETE_ALL(c) && !(await readFeatures(c.env.DB)).budget) return c.json({ error: 'Not found' }, 404);
   if (ANSWERS_EVERYONE(c) || PLAID_WEBHOOK(c)) return next();
   const { access } = await accessFor(c);
   if (access === 'denied') return c.json({ error: "Budget isn't open to this device" }, 403);

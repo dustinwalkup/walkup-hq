@@ -60,6 +60,7 @@ import { PictureSheet } from './MemberPicture.tsx'
 import { EVENT_LENGTHS } from './eventEnd.ts'
 import { CommunityCalendars } from './Outings.tsx'
 import BudgetSettingsSection from './BudgetSettingsSection.tsx'
+import { exportHasBudgetData } from './budget-data.ts'
 import { TaskAppsRows } from './TaskApps.tsx'
 import { appName } from './taskSync.ts'
 import { intlLocale, lang, languageName, LANGUAGES, pickLang, t, tc, tn, type Lang, msg, tm } from './i18n.ts'
@@ -3540,7 +3541,10 @@ function YourDataSection({ hostPortalUrl, toast, onImported }: { hostPortalUrl?:
   const download = async () => {
     setBusy(true)
     try {
-      const url = URL.createObjectURL(await api.exportData())
+      const blob = await api.exportData()
+      // Budget (FORK.md): the file holds bank transactions in plain words, so ask before saving it.
+      if (exportHasBudgetData(await blob.text()) && !await dialog.confirm({ title: t('This file has your bank transactions'), body: t('The export includes your budget: transactions, accounts and notes, in plain words. Keep the file somewhere safe, and delete it when you no longer need it.'), confirmLabel: t('Save the file') })) return
+      const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
       a.download = `kinwall-export-${new Date().toISOString().slice(0, 10)}.json`

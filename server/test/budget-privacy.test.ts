@@ -108,11 +108,12 @@ test('PR-04 the snapshot, Board, Newscast, Insights, profiles, settings and noti
   await s.req('/api/budget/pin', 'PUT', { pin: '246810' }, ADMIN);
   await runNotifications(s.env, new Date());
   await s.flush();
-  const paths = ['/api/snapshot', '/api/board', '/api/newscast', `/api/members/${s.leo.id}/insights`, `/api/members/${s.alex.id}/insights`, '/api/members', `/api/members/${s.alex.id}`, '/api/settings', '/api/notifications', '/api/inbox', '/api/export', '/api/security-events'];
+  const paths = ['/api/snapshot', '/api/board', '/api/newscast', `/api/members/${s.leo.id}/insights`, `/api/members/${s.alex.id}/insights`, '/api/members', `/api/members/${s.alex.id}`, '/api/settings', '/api/notifications', '/api/inbox', '/api/security-events'];
+  // /api/export has its own tests since Release 3: the family's backup holds the budget for a grown-up's own device (budget-export.test.ts, budget-privacy-export.test.ts).
   for (const p of paths) {
     const body = await (await s.raw(p)).text();
     for (const word of SENTINELS) assert.equal(body.includes(word), false, `${p} holds ${word}`);
-    if (p === '/api/settings' || p === '/api/export') assert.equal(/"budget[A-Z]\w*"/.test(body), false, `${p} shows a budget setting key`);
+    if (p === '/api/settings') assert.equal(/"budget[A-Z]\w*"/.test(body), false, `${p} shows a budget setting key`);
     assert.equal(/budget_(transactions|splits|rules)/.test(body), false, p);
   }
   for (const table of ['notifications', 'sent_notifications', 'push_retries']) {

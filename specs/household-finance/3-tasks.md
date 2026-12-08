@@ -572,8 +572,8 @@ Release 2.
 
 ## Release 3: Backup and hardening
 
-- [ ] 11. Export, delete all and final checks _(lane I)_
-  - [ ] 11.1 Add Budget to the family export and import _(L)_
+- [x] 11. Export, delete all and final checks _(lane I)_
+  - [x] 11.1 Add Budget to the family export and import _(L)_
     - `budget/export.ts`, with two calls and the section names added to `data.ts`.
     - Tests first:
       - the export holds the groups, categories, plans, rules, accounts, transactions with
@@ -585,11 +585,11 @@ Release 2.
     - The export screen warns that the file holds bank transactions.
     - Docs: `docs/your-data/export-import.md`.
     - _Requirements: 15.1–15.5, 15.7, 15.8_
-  - [ ] 11.2 Reconnect after a restore without duplicates _(M)_
+  - [x] 11.2 Reconnect after a restore without duplicates _(M)_
     - Tests first: a reconnected bank's transactions adopt the restored rows with the same
       date, amount and `details_mac`, keeping their parts and notes; nothing is doubled.
     - _Requirements: 15.6, 3.8a_
-  - [ ] 11.3 Add "Delete all budget data" _(M)_
+  - [x] 11.3 Add "Delete all budget data" _(M)_
     - Tests first:
       - `DELETE /api/budget` removes every connection at Plaid (best effort), wipes every token,
         and deletes all Budget rows and settings except the slot counter;
@@ -598,7 +598,7 @@ Release 2.
     - UI: in the Budget settings danger zone, with the dialog `Delete all budget data?`.
     - Docs: `docs/your-data/deleting-everything.md`.
     - _Requirements: 16.1–16.4; design D8_
-  - [ ] 11.4 Harden and finish _(M)_
+  - [x] 11.4 Harden and finish _(M)_
     - Extend the privacy tests (5.5) to imported data, share links and weekly planning.
     - Purge expired link sessions, Budget sessions and old tombstones on the Budget schedule.
     - A daily-quota test: a typical month of 4 connections and 300 transactions stays far

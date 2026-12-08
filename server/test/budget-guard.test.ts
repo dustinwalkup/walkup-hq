@@ -137,6 +137,7 @@ test('every route answers 404 while the switch is off, for every signed-in key',
   const app = createApp();
   const routes = app.openAPIRegistry.definitions.filter((d: any) => d.type === 'route' && /^\/api\/budget(\/|$)/.test(d.route.path)).map((d: any) => ({ method: String(d.route.method).toUpperCase(), path: url(d.route.path as string) }));
   for (const { method, path } of routes) {
+    if (method === 'DELETE' && path === '/api/budget') continue; // "Delete all budget data" works while Budget is off (R16.4; budget-delete.test.ts DE-03)
     for (const name of Object.keys(EXPECT)) assert.equal((await send(s, method, path, k[name as keyof typeof k], name)).status, 404, `${name} ${method} ${path}`);
   }
   assert.equal((await send(s, 'GET', '/api/budget/nothing-here', ADMIN)).status, 404);

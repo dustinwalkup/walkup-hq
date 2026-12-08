@@ -7,6 +7,7 @@ import { useDialog } from './dialog.tsx'
 import Sheet from './Sheet.tsx'
 import { Choose } from './PickField.tsx'
 import { budgetApi, type AccessAnswer, type BudgetSettings } from './budget-api.ts'
+import { deleteAllBudgetData, deletedText } from './budget-data.ts'
 import { addMonths, monthLabel, monthOf } from './budget.ts'
 import { todayKeyInTz } from './date.ts'
 import { t } from './i18n.ts'
@@ -35,6 +36,19 @@ export default function BudgetSettingsSection() {
     if (!(await dialog.confirm({ title: t('Remove the Budget PIN?'), body: t('Shared screens will open Budget with a passkey only.'), confirmLabel: t('Remove'), danger: true }))) return
     try { await budgetApi.removePin(); setAccess({ ...access, pinSet: false }); toast(t('Budget PIN removed')) } catch (e) { toast(say(e), true) }
   }
+  const deleteAll = async () => {
+    if (!(await dialog.confirm({
+      title: t('Delete all budget data?'),
+      body: t('This removes every bank connection, transaction, category, plan and rule from Kinwall. It can’t be undone. Download an export first if you want a copy.'),
+      confirmLabel: t('Delete all'), danger: true,
+    }))) return
+    try {
+      const done = await deleteAllBudgetData()
+      toast(deletedText(done), done.couldNotRemove.length > 0)
+      budgetApi.settings().then(setConf, () => {})
+      budgetApi.access().then(setAccess, () => {})
+    } catch (e) { toast(say(e), true) }
+  }
   return (
     <>
       <div className="field">
@@ -52,6 +66,9 @@ export default function BudgetSettingsSection() {
           {access.pinSet && <button type="button" className="btn btn-secondary" onClick={() => void removePin()}>{t('Remove PIN')}</button>}
         </div>
       </div>}
+      <div className="sheet-danger-zone">
+        <button type="button" className="link-btn link-danger" onClick={() => void deleteAll()}>{t('Delete all budget data')}</button>
+      </div>
       {pinSheet && <PinSheet onClose={() => setPinSheet(false)} onSaved={() => { setAccess({ ...access, pinSet: true }); toast(t('Budget PIN saved')) }} />}
     </>
   )
