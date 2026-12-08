@@ -8,7 +8,8 @@ import Sheet from './Sheet.tsx'
 import { ChevronLeft, ChevronRight } from './icons.tsx'
 import { money, t } from './i18n.ts'
 import { budgetApi, BudgetConflictError, type BudgetCategory, type GroupsAnswer, type MonthCategory, type MonthGroup, type MonthView } from './budget-api.ts'
-import { addMonths, amountField, canGoBack, categoryLabel, kindsOf, leftToBudget, monthLabel, needsReviewText, parseAmount, pendingText, plannedLeft, remainingStatus, spentPercent, toSortText, withPlans } from './budget.ts'
+import { addMonths, amountField, canGoBack, categoryLabel, groupKinds, leftToBudget, monthLabel, needsReviewText, parseAmount, pendingText, remainingStatus, spentPercent, toSortText } from './budget.ts'
+import { applyPlan } from './budget-math.ts'
 import type { Jump } from './Budget.tsx'
 
 type Props = { month: string; setMonth: (m: string) => void; current: string; data: GroupsAnswer; startMonth: string | null; tick: number; reload: () => void; onSort: (j: Jump) => void }
@@ -40,12 +41,13 @@ export default function BudgetPlan({ month, setMonth, current, data, startMonth,
   }, [month, tick])
   useEffect(() => { setView(null) }, [month])
 
-  const kindOf = useMemo(() => kindsOf(data.groups), [data.groups])
+  const kinds = useMemo(() => groupKinds(data.groups), [data.groups])
   if (error && !view) return <LoadError what={t('Budget')} error={error} onRetry={reload} />
   if (!view) return <div aria-busy="true" />
 
-  const shown = withPlans(view, typed)
-  const left = leftToBudget(plannedLeft(shown, kindOf))
+  // Plan amounts typed but not yet read back stand in at once, so "Left to budget" follows (R8.3).
+  const shown = Object.entries(typed).reduce((v, [id, cents]) => applyPlan(v, kinds, id, cents), view)
+  const left = leftToBudget(shown.leftToBudgetCents)
   const catOf = (id: string) => data.categories.find(c => c.id === id)
   const groupOf = (id: string) => data.groups.find(g => g.id === id)
   const start = async (copyFrom?: string) => {
@@ -94,15 +96,15 @@ export default function BudgetPlan({ month, setMonth, current, data, startMonth,
         {pending && <button type="button" className="budget-pending link-btn" onClick={() => onSort({ filter: 'pending' })}>{pending}</button>}
       </div>
       <div className="budget-groups">
-        {groups.map(g => <GroupCard key={g.id} group={g} name={groupOf(g.id)?.name ?? ''} income={kindOf(g.id) === 'income'} catOf={catOf} onPick={setPlanning} />)}
+        {groups.map(g => <GroupCard key={g.id} group={g} name={groupOf(g.id)?.name ?? ''} income={kinds.get(g.id) === 'income'} catOf={catOf} onPick={setPlanning} />)}
       </div>
-      {editing && <PlanSheet category={editing} month={month} row={groups.flatMap(g => g.categories).find(c => c.id === editing.id)} income={kindOf(editing.groupId) === 'income'}
+      {editing && <PlanSheet category={editing} month={month} row={groups.flatMap(g => g.categories).find(c => c.id === editing.id)} income={kinds.get(editing.groupId) === 'income'}
         onClose={() => setPlanning(null)} onShow={() => { setPlanning(null); onSort({ categoryId: editing.id }) }}
         onSave={async cents => {
           const row = view.groups.flatMap(g => g.categories).find(c => c.id === editing.id)
           setTyped(p => ({ ...p, [editing.id]: cents }))
           setPlanning(null)
-          try { await budgetApi.setPlan(month, editing.id, cents, row?.planVersion ?? 1); reload() } catch (e) {
+          try { await budgetApi.setPlan(month, editing.id, cents, row?.planVersion ?? null); reload() } catch (e) {
             setTyped(p => { const { [editing.id]: _drop, ...rest } = p; return rest })
             toast(e instanceof Error ? e.message : t("Couldn't save. Try again."), true)
             if (e instanceof BudgetConflictError) reload()

@@ -47,12 +47,14 @@ test('calls use the right method, path and body', async () => {
   await budgetApi.transactions({ month: '2026-12', filter: 'to-sort', q: '' })
   assert.equal(calls[3].path, 'api/budget/transactions?month=2026-12&filter=to-sort')
   assert.deepEqual((await budgetApi.rules()).map(r => r.id), ['r1'])
-  record([{ id: 'r2' }])
-  assert.deepEqual((await budgetApi.rules()).map(r => r.id), ['r2'])
+  assert.deepEqual((await budgetApi.reorderRules(['r1'])).map(r => r.id), ['r1'], 'the new order comes back as { rules }')
+  await budgetApi.setPlan('2026-12', 'cat1', 5000, null)
+  assert.equal(calls.at(-1)!.init.body, '{"plannedCents":5000}', 'a first plan has no version to send')
+  record()
   await budgetApi.openWithPin('123456')
-  assert.equal(calls[1].init.quiet, true, 'unlocking never says "Saved"')
+  assert.equal(calls[0].init.quiet, true, 'unlocking never says "Saved"')
   await budgetApi.deleteTransaction('t/1')
-  assert.equal(calls[2].path, 'api/budget/transactions/t%2F1')
+  assert.equal(calls[1].path, 'api/budget/transactions/t%2F1')
 })
 
 test('every other call hits its path', async () => {

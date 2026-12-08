@@ -80,7 +80,7 @@ export default function BudgetTransactions({ month, setMonth, current, data, sta
           {rows.map(x => {
             const cats = x.splits.map(s => catName(s.categoryId)).filter(<T,>(c: T | undefined): c is T => !!c)
             const where = x.state === 'excluded' ? t('Not in budget') : cats.length === 0 ? t('To sort') : cats.length === 1 ? categoryLabel(cats[0]) : t('Split: {categories}', { categories: cats.map(c => c.name).join(', ') })
-            const badges = transactionBadges(x, nameOfMember((x as Transaction & { createdBy?: string | null }).createdBy))
+            const badges = transactionBadges(x, nameOfMember(x.createdBy))
             return (
               <li key={x.id}>
                 <button type="button" className={`budget-tx ${x.pending ? 'is-pending' : ''}`} onClick={() => setOpen(x.id)}>
@@ -96,7 +96,7 @@ export default function BudgetTransactions({ month, setMonth, current, data, sta
           })}
         </ul>}
       {cursor && <button type="button" className="btn btn-secondary budget-more" disabled={more} onClick={() => void loadMore()}>{t('Show more')}</button>}
-      {sheet && <BudgetSortSheet key={sheet.id} tx={sheet} data={data} recent={recent} addedBy={nameOfMember((sheet as Transaction & { createdBy?: string | null }).createdBy)} onClose={() => setOpen(null)} onChanged={reload} />}
+      {sheet && <BudgetSortSheet key={sheet.id} tx={sheet} data={data} recent={recent} addedBy={nameOfMember(sheet.createdBy)} onClose={() => setOpen(null)} onChanged={reload} />}
       {adding && <BudgetAddSheet data={data} today={today} onClose={() => setAdding(false)} onChanged={reload} />}
     </div>
   )

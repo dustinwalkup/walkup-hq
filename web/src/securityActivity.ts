@@ -9,7 +9,7 @@ export const SECURITY_PAGE = 20 // events per page (GET /api/security-events?lim
 
 const ICONS: [prefix: string, icon: string][] = [
   ['passkey.', '🔑'], ['signin.recovery', '🔐'], ['signin.', '👋'], ['signout', '🚪'], ['recovery.', '🔐'],
-  ['device.', '📱'], ['key.', '🗝️'], ['widgets.', '🧩'], ['app.', '🔌'], ['pin.', '🔢'], ['journal.', '📓'], ['support.', '🛟'],
+  ['device.', '📱'], ['key.', '🗝️'], ['widgets.', '🧩'], ['app.', '🔌'], ['pin.', '🔢'], ['budget.', '💰'], ['journal.', '📓'], ['support.', '🛟'],
 ]
 
 export function securityLine(e: Pick<SecurityEvent, 'kind' | 'summary' | 'by' | 'at'>, members: Pick<Member, 'id' | 'name' | 'avatar'>[], now = new Date()): { icon: string; text: string; when: string } {
@@ -34,6 +34,7 @@ export const SECURITY_FILTERS = [
   { key: 'devices', label: msg('Devices'), kinds: ['device.paired', 'device.renamed', 'device.owner', 'widgets.added', 'widgets.removed'] },
   { key: 'keys', label: msg('Keys & apps'), kinds: ['key.created', 'key.renamed', 'key.removed', 'app.connected', 'app.disconnected'] },
   { key: 'pin', label: msg('PIN'), kinds: ['pin.set', 'pin.removed'] },
+  { key: 'budget', label: msg('Budget'), kinds: ['budget.opened', 'budget.pin_failed', 'budget.pin_set', 'budget.pin_removed'] },
   { key: 'journal', label: msg('Journal'), kinds: ['journal.privacy', 'member.grown_up'] },
 ] as const satisfies readonly { key: string; label: string; kinds: readonly string[] }[]
 export type SecurityFilter = (typeof SECURITY_FILTERS)[number]['key']

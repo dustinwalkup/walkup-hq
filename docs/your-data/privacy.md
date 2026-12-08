@@ -18,6 +18,15 @@ These are encrypted with `ENCRYPTION_KEY`, using the row ID as additional data s
 
 None of these is ever returned by the API. Error messages have secrets redacted.
 
+### Budget
+
+[Budget](../using/budget.md) encrypts each transaction's **description, merchant and note** and each merchant rule's **match text** with `ENCRYPTION_KEY`, bound to the row and the column. Amounts, dates, categories and plans stay readable in the database so totals can be worked out. Without an `ENCRYPTION_KEY`, the server refuses to save Budget text rather than store it in plain form.
+
+* **Who can open it:** a grown-up's own device. A shared screen opens it only with a grown-up's passkey or the Budget PIN (see [Budget on shared screens](../using/sign-in-and-security.md#budget-on-shared-screens)); that sign-in lives in memory only.
+* **What never leaves Budget:** webhooks, the MCP server, connected apps, the snapshot, the Board, the Newscast, Insights, profiles, notifications and push text, share links and weekly planning carry nothing from Budget, not even that something changed.
+* **The offline cache:** Budget's answers are never kept for offline use in the browser.
+* **Logs:** Budget request and response bodies, amounts, merchant names and notes are never written to the server logs.
+
 ### Health entries
 
 [Health](../using/trackers.md#health-) entries are always encrypted at rest, on every host, with no setting to turn it off. Each entry's **title** and **fields** (type, time, provider, notes, height, weight, temperature, follow-up and its calendar event link) are encrypted with `ENCRYPTION_KEY`, bound to the entry and the column, and stored as `enc:v1:…`. The database, its backups and anyone reading them see only ciphertext. The app and the API show them to the people allowed to see them, exactly as before.

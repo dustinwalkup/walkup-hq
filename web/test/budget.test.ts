@@ -1,11 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { BudgetCategory, GroupsAnswer, MonthView, Transaction } from '../src/budget-api.ts'
+import type { BudgetCategory, GroupsAnswer, Transaction } from '../src/budget-api.ts'
 import { ApiError } from '../src/apiError.ts'
 import {
-  categoryOptions, usableCategories, waitText, addDifference, addDifferenceLabel, addMonths, amountField, amountText, budgetAccessHint, canGoBack, categoryLabel, differenceText, directionText, kindsOf, leftToBudget, monthLabel,
-  monthOf, withPlans, needsReviewText, parseAmount, pendingText, plannedLeft, recentCategories, remainingStatus, reviewText, splitDifference, spentPercent, toSortText, transactionBadges,
+  categoryOptions, usableCategories, waitText, addDifference, addDifferenceLabel, addMonths, amountField, amountText, budgetAccessHint, canGoBack, categoryLabel, differenceText, directionText, groupKinds, leftToBudget, monthLabel,
+  monthOf, needsReviewText, parseAmount, pendingText, recentCategories, remainingStatus, reviewText, splitDifference, spentPercent, splitsHint, toSortText, transactionBadges,
 } from '../src/budget.ts'
+import { applyPlan, leftToBudgetState, type MonthViewResult } from '../src/budget-math.ts'
 
 const members = [{ id: 'alex', grownUp: true }, { id: 'sam', grownUp: true }, { id: 'maya' }, { id: 'leo' }]
 
@@ -95,7 +96,8 @@ test('WB-03: the words beside a transaction, none of them only a color', () => {
   assert.deepEqual(transactionBadges(tx({ pending: true })).map(b => b.text), ['Pending'])
   assert.deepEqual(transactionBadges(tx({ needsReview: true, state: 'categorized' })).map(b => b.text), ['Needs review'])
   assert.deepEqual(transactionBadges(tx({ source: 'manual' })).map(b => b.text), ['Added by hand'])
-  assert.deepEqual(transactionBadges(tx({ source: 'manual' }), 'Alex').map(b => b.text), ['Added by Alex'])
+  assert.deepEqual(transactionBadges(tx({ source: 'manual' }), 'Alex').map(b => b.text), ['Added by hand', 'Added by Alex'], 'both labels: it was typed in, and who did it')
+  assert.deepEqual(transactionBadges(tx({ source: 'plaid' }), 'Alex').map(b => b.text), [], 'a bank row is never "Added by"')
   assert.deepEqual(transactionBadges(tx({ state: 'excluded' })).map(b => b.text), ['Not in budget'])
   assert.deepEqual(transactionBadges(tx({ hint: 'transfer' })).map(b => b.text), ['Looks like a transfer or card payment'])
   assert.deepEqual(transactionBadges(tx({ hint: 'transfer', state: 'excluded' })).map(b => b.text), ['Not in budget'], 'the hint goes once it is decided')
@@ -134,32 +136,40 @@ test('splits: the live difference and the one-tap fix', () => {
   assert.deepEqual(addDifference(5230, parts, 'b'), [{ categoryId: 'a', amountCents: 3000 }, { categoryId: 'b', amountCents: 2230 }])
 })
 
-test('Left to budget while a plan is typed', () => {
-  const view = {
-    groups: [
-      { id: 'inc', categories: [{ id: 'pay', plannedCents: 300000 }] },
-      { id: 'food', categories: [{ id: 'groc', plannedCents: 50000 }, { id: 'out', plannedCents: 20000 }] },
-    ],
-  } as unknown as MonthView
-  const kind = kindsOf([{ id: 'inc', name: 'Income', kind: 'income', sort: 0, archived: false, version: 1 }, { id: 'food', name: 'Food', kind: 'spending', sort: 1, archived: false, version: 1 }])
-  assert.equal(plannedLeft(view, kind), 230000)
-  assert.equal(plannedLeft(view, kind, { groc: 80000 }), 200000)
-})
-
 test('a category with an emoji shows it first', () => {
   assert.equal(categoryLabel({ name: 'Groceries', emoji: '🛒' }), '🛒 Groceries')
   assert.equal(categoryLabel({ name: 'Gas', emoji: null }), 'Gas')
 })
 
-test('a typed plan moves the category and its group at once', () => {
-  const view = { groups: [{ id: 'food', plannedCents: 70000, spentCents: 30000, remainingCents: 40000, pendingCents: 0, categories: [
-    { id: 'groc', plannedCents: 50000, spentCents: 20000, remainingCents: 30000, pendingCents: 0, planVersion: 1 },
-    { id: 'out', plannedCents: 20000, spentCents: 10000, remainingCents: 10000, pendingCents: 0, planVersion: 1 }] }] } as unknown as MonthView
-  assert.equal(withPlans(view, {}), view)
-  const next = withPlans(view, { groc: 15000 })
-  assert.equal(next.groups[0].categories[0].remainingCents, -5000)
-  assert.deepEqual([next.groups[0].plannedCents, next.groups[0].remainingCents], [35000, 5000])
-  assert.equal(view.groups[0].plannedCents, 70000, 'the original is untouched')
+test('a typed plan moves the category, its group and Left to budget at once (budget-math applyPlan)', () => {
+  const cat = (id: string, planned: number, spent: number) => ({ id, plannedCents: planned, spentCents: spent, remainingCents: planned - spent, pendingCents: 0, planVersion: 1 })
+  const view: MonthViewResult = {
+    month: '2026-12', hasPlan: true, incomePlannedCents: 300000, incomeReceivedCents: 0, leftToBudgetCents: 230000, pendingCents: 0, toSort: { count: 0, cents: 0 }, needsReview: { count: 0, cents: 0 },
+    groups: [
+      { id: 'inc', plannedCents: 300000, spentCents: 0, remainingCents: 300000, pendingCents: 0, categories: [cat('pay', 300000, 0)] },
+      { id: 'food', plannedCents: 70000, spentCents: 30000, remainingCents: 40000, pendingCents: 0, categories: [cat('groc', 50000, 20000), cat('out', 20000, 10000)] },
+    ],
+  }
+  const kinds = new Map<string, 'income' | 'spending'>([['inc', 'income'], ['food', 'spending']])
+  const next = applyPlan(view, kinds, 'groc', 15000)
+  assert.equal(next.groups[1].categories[0].remainingCents, -5000)
+  assert.deepEqual([next.groups[1].plannedCents, next.groups[1].remainingCents], [35000, 5000])
+  assert.equal(next.leftToBudgetCents, 265000)
+  assert.equal(leftToBudgetState(next.leftToBudgetCents), 'left')
+  assert.equal(view.groups[1].plannedCents, 70000, 'the original is untouched')
+  assert.equal(applyPlan(view, kinds, 'nope', 1), view, 'an unknown category changes nothing')
+})
+
+test('splitsHint: the screen words what checkSplits found', () => {
+  const none = new Set<string>()
+  assert.equal(splitsHint({ amountCents: 5230, splits: [{ categoryId: 'a', amountCents: 4800 }], incomeCategoryIds: none }), '$4.30 left to sort')
+  assert.equal(splitsHint({ amountCents: 5230, splits: [{ categoryId: 'a', amountCents: 5300 }], incomeCategoryIds: none }), '$0.70 too much')
+  assert.equal(splitsHint({ amountCents: 5230, splits: [{ categoryId: 'a', amountCents: 5230 }], incomeCategoryIds: none }), 'The parts add up')
+  assert.equal(splitsHint({ amountCents: 5230, splits: [], incomeCategoryIds: none }), 'Pick a category and an amount for each part.')
+  assert.equal(splitsHint({ amountCents: 5230, splits: [{ categoryId: 'a', amountCents: 0 }, { categoryId: 'b', amountCents: 5230 }], incomeCategoryIds: none }), 'Pick a category and an amount for each part.')
+  assert.equal(splitsHint({ amountCents: 5230, splits: [{ categoryId: 'inc', amountCents: 5230 }], incomeCategoryIds: new Set(['inc']) }), 'Money you spent can’t go in an income category.')
+  assert.equal(splitsHint({ amountCents: 5230, splits: [{ categoryId: 'a', amountCents: 4800 }], incomeCategoryIds: none, inReview: true }), '$4.30 left to sort', 'a row in review may differ')
+  assert.deepEqual([...groupKinds([{ id: 'g1', kind: 'income' }, { id: 'g2', kind: 'spending' }] as never)], [['g1', 'income'], ['g2', 'spending']])
 })
 
 const data: GroupsAnswer = {

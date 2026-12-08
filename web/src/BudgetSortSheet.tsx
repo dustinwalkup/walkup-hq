@@ -12,8 +12,9 @@ import { PlusIcon, TrashIcon } from './icons.tsx'
 import { formatDate, t, tn } from './i18n.ts'
 import { budgetApi, BudgetConflictError, type GroupsAnswer, type Split, type Transaction, type TransactionPatch } from './budget-api.ts'
 import {
-  addDifference, addDifferenceLabel, categoryOptions, usableCategories, addMonths, amountField, amountText, categoryLabel, differenceText, directionText, monthLabel, monthOf, parseAmount, reviewText, splitDifference, transactionBadges,
+  addDifference, addDifferenceLabel, categoryOptions, usableCategories, addMonths, amountField, amountText, categoryLabel, directionText, monthLabel, monthOf, parseAmount, reviewText, splitDifference, splitsHint, transactionBadges,
 } from './budget.ts'
+import { checkSplits } from './budget-math.ts'
 
 type Part = { categoryId: string; text: string }
 
@@ -26,11 +27,21 @@ export function BudgetSortSheet({ tx: given, data, recent, addedBy, onClose, onC
   const [tx, setTx] = useState(given)
   const [note, setNote] = useState(given.note ?? '')
   const [month, setMonth] = useState(given.budgetMonth)
-  const sign = tx.amountCents < 0 ? -1 : 1
+  // A row added by hand can be edited: its words, amount, direction and date (a bank row can't: the server says 403).
+  const manual = tx.source === 'manual'
+  const [name, setName] = useState(given.name)
+  const [amountText_, setAmountText] = useState(amountField(Math.abs(given.amountCents)))
+  const [direction, setDirection] = useState<'out' | 'in'>(given.amountCents < 0 ? 'in' : 'out')
+  const [date, setDate] = useState(given.date)
+  const typedCents = parseAmount(amountText_)
+  const amountNow = manual ? (typedCents === null ? null : typedCents * (direction === 'in' ? -1 : 1)) : tx.amountCents
+  const detailsOk = !manual || (name.trim().length > 0 && !!typedCents && typedCents > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date))
+  const changedDetails = manual && detailsOk && (name.trim() !== tx.name || amountNow !== tx.amountCents || date !== tx.date)
+  const sign = (amountNow ?? tx.amountCents) < 0 ? -1 : 1
   const [parts, setParts] = useState<Part[] | null>(() => (given.needsReview || given.splits.length > 1 ? given.splits.map(s => ({ categoryId: s.categoryId, text: amountField(Math.abs(s.amountCents)) })) : null))
   const [rule, setRule] = useState(false)
   const [busy, setBusy] = useState(false)
-  const usable = useMemo(() => usableCategories(data, tx.amountCents), [data, tx.amountCents])
+  const usable = useMemo(() => usableCategories(data, amountNow ?? tx.amountCents), [data, amountNow, tx.amountCents])
   const usableIds = new Set(usable.map(c => c.id))
   const nameOf = (cid: string) => data.categories.find(c => c.id === cid)?.name ?? ''
   const options = useMemo(() => categoryOptions(data, usable), [data, usable])
@@ -40,7 +51,10 @@ export function BudgetSortSheet({ tx: given, data, recent, addedBy, onClose, onC
 
   const run = async (patch: Partial<TransactionPatch>, after?: () => void) => {
     setBusy(true)
-    const body: TransactionPatch = { version: tx.version, ...(changedNote ? { note: note.trim() || null } : {}), ...(changedMonth ? { budgetMonth: month } : {}), ...patch }
+    const body: TransactionPatch = {
+      version: tx.version, ...(changedNote ? { note: note.trim() || null } : {}), ...(changedMonth ? { budgetMonth: month } : {}),
+      ...(changedDetails && amountNow !== null ? { name: name.trim(), amountCents: amountNow, date } : {}), ...patch,
+    }
     try {
       await budgetApi.patchTransaction(tx.id, body)
       onChanged(); onClose(); after?.()
@@ -55,7 +69,7 @@ export function BudgetSortSheet({ tx: given, data, recent, addedBy, onClose, onC
   }
   const sortInto = (categoryId: string) => {
     const merchant = tx.merchant
-    void run({ splits: [{ categoryId, amountCents: tx.amountCents }], makeRule: rule && !!merchant }, () => {
+    void run({ splits: [{ categoryId, amountCents: amountNow ?? tx.amountCents }], makeRule: rule && !!merchant }, () => {
       toast(t('Sorted: {category}', { category: nameOf(categoryId) }), false, merchant && !rule
         ? { label: t('Always put {merchant} in {category}', { merchant, category: nameOf(categoryId) }), run: () => { void budgetApi.createRule({ field: 'merchant', match: 'is', pattern: merchant, outcome: 'category', categoryId }).then(() => toast(t('Saved: {merchant} goes in {category}', { merchant, category: nameOf(categoryId) }))).catch(e => toast(e instanceof Error ? e.message : t("Couldn't save. Try again."), true)) } }
         : undefined)
@@ -69,8 +83,11 @@ export function BudgetSortSheet({ tx: given, data, recent, addedBy, onClose, onC
     return out
   }
   const splits = parts ? asSplits(parts) : null
-  const diff = splits ? splitDifference(tx.amountCents, splits) : null
-  const canSaveParts = !!splits && splits.length > 0 && (diff === 0 || tx.needsReview)
+  const total = amountNow ?? tx.amountCents
+  const incomeIds = new Set(data.groups.filter(g => g.kind === 'income').map(g => g.id).flatMap(g => data.categories.filter(c => c.groupId === g).map(c => c.id)))
+  const check = splits ? checkSplits({ amountCents: total, splits, incomeCategoryIds: incomeIds, inReview: tx.needsReview }) : null
+  const diff = splits ? splitDifference(total, splits) : null
+  const canSaveParts = !!check && check.ok && detailsOk
   const review = tx.needsReview ? reviewText(tx.amountCents, tx.splits) : null
   const remove = async () => {
     if (!(await dialog.confirm({ title: t('Delete “{name}”?', { name: tx.name }), confirmLabel: t('Delete'), danger: true }))) return
@@ -84,7 +101,7 @@ export function BudgetSortSheet({ tx: given, data, recent, addedBy, onClose, onC
   return (
     <Sheet title={tx.merchant || tx.name} onClose={() => { if (!busy) onClose() }} dismissable={!busy} dirty="auto" actions={<>
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>{t('Cancel')}</button>
-      <button type="submit" form={id} className="btn btn-primary" disabled={busy || (!changedNote && !changedMonth && !(parts && canSaveParts))}>{busy ? t('Saving…') : t('Save')}</button>
+      <button type="submit" form={id} className="btn btn-primary" disabled={busy || !detailsOk || (!changedNote && !changedMonth && !changedDetails && !(parts && canSaveParts))}>{busy ? t('Saving…') : t('Save')}</button>
     </>}>
       <form id={id} onSubmit={e => { e.preventDefault(); void run(parts && canSaveParts && splits ? { splits, makeRule: rule && !!tx.merchant } : {}) }}>
         <div className="budget-sheet-head">
@@ -93,6 +110,19 @@ export function BudgetSortSheet({ tx: given, data, recent, addedBy, onClose, onC
           {badges.length > 0 && <div className="chip-row">{badges.map(b => <span key={b.key} className="chip chip-static">{b.text}</span>)}</div>}
         </div>
         {tx.name !== (tx.merchant || tx.name) && <p className="field-hint">{tx.name}</p>}
+
+        {manual && <section className="budget-sort">
+          <h3>{t('What you added')}</h3>
+          <div className="field"><label htmlFor={`${id}-name`}>{t('What was it?')}</label><input id={`${id}-name`} type="text" maxLength={120} value={name} onChange={e => setName(e.target.value)} aria-invalid={name.trim() === ''} /></div>
+          <div className="field">
+            <label htmlFor={`${id}-amount`}>{t('Amount')}</label>
+            <input id={`${id}-amount`} type="text" inputMode="decimal" value={amountText_} onChange={e => setAmountText(e.target.value)} aria-invalid={!typedCents} />
+            {!typedCents && <p className="field-hint" role="alert">{t('Type an amount like 12 or 12.50.')}</p>}
+          </div>
+          <div className="field"><label htmlFor={`${id}-dir`}>{t('Money in or out')}</label>
+            <Choose hideLabel label={t('Money in or out')} id={`${id}-dir`} value={direction} onChange={setDirection} options={[{ value: 'out', label: t('Money out') }, { value: 'in', label: t('Money in') }]} /></div>
+          <div className="field"><label htmlFor={`${id}-date`}>{t('Date')}</label><input id={`${id}-date`} type="date" value={date} onChange={e => setDate(e.target.value)} /></div>
+        </section>}
 
         {tx.hint && tx.state === 'uncategorized' && <div className="budget-notice" role="note">
           <strong>{t('Looks like a transfer or card payment')}</strong>
@@ -135,7 +165,7 @@ export function BudgetSortSheet({ tx: given, data, recent, addedBy, onClose, onC
                 </div>
               ))}
               <button type="button" className="btn btn-secondary budget-add-part" onClick={() => setParts(list => (list ?? []).concat({ categoryId: '', text: '' }))}><PlusIcon aria-hidden="true" /> {t('Add a part')}</button>
-              <p className={`budget-diff ${diff === 0 ? 'is-even' : ''}`} role="status">{splits ? differenceText(tx.amountCents, splits) : t('Pick a category and an amount for each part.')}</p>
+              <p className={`budget-diff ${diff === 0 ? 'is-even' : ''}`} role="status">{splitsHint({ amountCents: total, splits: splits ?? [], incomeCategoryIds: incomeIds, inReview: tx.needsReview })}</p>
               {!tx.needsReview && <button type="button" className="link-btn" onClick={() => setParts(null)}>{t('Use one category instead')}</button>}
             </div>}
         </section>

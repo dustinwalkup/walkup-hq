@@ -1,23 +1,18 @@
 // Budget's pure helpers: month names and steps, who sees the Budget tab, the words for money in the
 // plan (left, over, back, pending, "Needs review"), recent categories and splits. No React, so
-// node tests load it. The month math the server also does (Left to budget, spent) belongs in
-// budget-math.ts (a copy of the server's math.ts); until that file lands, `plannedLeft` below does
-// the one sum the Plan tab needs while a plan is typed.
+// node tests load it. The month math the server also does (Left to budget, spent, the split check)
+// is in budget-math.ts, a copy of the server's math.ts.
 import { formatDate, money, t, tn } from './i18n.ts'
 import { ApiError } from './apiError.ts'
-import type { BudgetCategory, BudgetGroup, GroupsAnswer, MonthView, Split, Transaction } from './budget-api.ts'
+import { addMonths, checkSplits, type GroupKindName, type SplitPart } from './budget-math.ts'
+import type { BudgetCategory, BudgetGroup, GroupsAnswer, Split, Transaction } from './budget-api.ts'
+
+export { addMonths }
 
 // --- Months -----------------------------------------------------------------------------------------
 
 /** "2026-12-07" -> "2026-12". */
 export const monthOf = (day: string): string => day.slice(0, 7)
-
-/** `month` moved by `n` months ("2026-12", 1 -> "2027-01"). Plain arithmetic on the numbers: no Date, so no timezone shifts. */
-export function addMonths(month: string, n: number): string {
-  const [y, m] = month.split('-').map(Number)
-  const index = y * 12 + (m - 1) + n
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`
-}
 
 /** "December 2026" in the family's language. */
 export const monthLabel = (month: string): string => {
@@ -95,32 +90,6 @@ export function parseAmount(text: string): number | null {
 /** Whole cents as the plain number a field shows: 1250 -> "12.50", 1200 -> "12". */
 export const amountField = (cents: number): string => (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100))
 
-// --- Left to budget while a plan is typed -----------------------------------------------------------
-
-/** Planned income minus planned spending for a month, with `overrides` (category id -> cents)
- * standing in for what is typed. Temporary stand-in for budget-math.ts. */
-export function plannedLeft(view: MonthView, kindOf: (groupId: string) => 'income' | 'spending' | undefined, overrides: Record<string, number> = {}): number {
-  let income = 0
-  let spending = 0
-  for (const g of view.groups) {
-    const planned = g.categories.reduce((sum, c) => sum + (overrides[c.id] ?? c.plannedCents), 0)
-    if (kindOf(g.id) === 'income') income += planned
-    else spending += planned
-  }
-  return income - spending
-}
-
-/** The month with typed plan amounts (category id -> cents) standing in, so planned, remaining and the group totals
- * follow a change at once, before the server has answered. Temporary stand-in for budget-math.ts. */
-export function withPlans(view: MonthView, overrides: Record<string, number>): MonthView {
-  if (!Object.keys(overrides).length) return view
-  const groups = view.groups.map(g => {
-    const categories = g.categories.map(c => (c.id in overrides ? { ...c, plannedCents: overrides[c.id], remainingCents: overrides[c.id] - c.spentCents } : c))
-    return { ...g, categories, plannedCents: categories.reduce((n, c) => n + c.plannedCents, 0), remainingCents: categories.reduce((n, c) => n + c.remainingCents, 0) }
-  })
-  return { ...view, groups }
-}
-
 // --- Transactions -----------------------------------------------------------------------------------
 
 export type Badge = { key: 'pending' | 'review' | 'hand' | 'added-by' | 'hint' | 'not-in-budget'; text: string }
@@ -131,7 +100,10 @@ export function transactionBadges(tx: Transaction, addedBy?: string | null): Bad
   if (tx.pending) out.push({ key: 'pending', text: t('Pending') })
   if (tx.needsReview) out.push({ key: 'review', text: t('Needs review') })
   if (tx.state === 'excluded') out.push({ key: 'not-in-budget', text: t('Not in budget') })
-  if (tx.source === 'manual') out.push(addedBy ? { key: 'added-by', text: t('Added by {name}', { name: addedBy }) } : { key: 'hand', text: t('Added by hand') })
+  if (tx.source === 'manual') {
+    out.push({ key: 'hand', text: t('Added by hand') })
+    if (addedBy) out.push({ key: 'added-by', text: t('Added by {name}', { name: addedBy }) })
+  }
   if (tx.hint && tx.state === 'uncategorized') out.push({ key: 'hint', text: t('Looks like a transfer or card payment') })
   return out
 }
@@ -157,6 +129,14 @@ export function differenceText(amountCents: number, parts: Pick<Split, 'amountCe
   const sign = amountCents < 0 ? -1 : 1
   if (left === 0) return t('The parts add up')
   return left * sign > 0 ? t('{amount} left to sort', { amount: money(Math.abs(left)) }) : t('{amount} too much', { amount: money(Math.abs(left)) })
+}
+
+/** The live line under a parts editor, worded from what checkSplits found (it returns codes, not text). */
+export function splitsHint(i: { amountCents: number; splits: SplitPart[]; incomeCategoryIds: ReadonlySet<string>; inReview?: boolean }): string {
+  const check = checkSplits(i)
+  if (!check.ok && check.code === 'income') return t('Money you spent can’t go in an income category.')
+  if (!check.ok && (check.code === 'empty' || check.code === 'part')) return t('Pick a category and an amount for each part.')
+  return differenceText(i.amountCents, i.splits)
 }
 
 /** What a row in review says (R6.7): the posted amount, what the parts add up to, and what isn't in a category. Null when the parts add up. */
@@ -198,8 +178,8 @@ export function categoryOptions(data: GroupsAnswer, list: BudgetCategory[]) {
 /** "🛒 Groceries", or just the name when it has no emoji. */
 export const categoryLabel = (c: Pick<BudgetCategory, 'name' | 'emoji'>): string => (c.emoji ? `${c.emoji} ${c.name}` : c.name)
 
-/** The kind of each group by id, for plannedLeft. */
-export const kindsOf = (groups: BudgetGroup[]) => (id: string) => groups.find(g => g.id === id)?.kind
+/** The kind of each group by id, for applyPlan (the month view's groups don't say). */
+export const groupKinds = (groups: Pick<BudgetGroup, 'id' | 'kind'>[]): ReadonlyMap<string, GroupKindName> => new Map(groups.map(g => [g.id, g.kind]))
 
 /** "Too many tries. Try again in 15 minutes." from the server's 429 (its body carries waitMinutes), else null. */
 export function waitText(e: unknown): string | null {

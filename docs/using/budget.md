@@ -61,24 +61,30 @@ You can change past months' plans and sorting to fix a mistake.
 
 The Plan tab shows **To sort: n** and **Needs review: n**. Tap one to start. The **Transactions**
 tab lists the month newest first, with these filters: All, To sort, Needs review, Pending and Not
-in budget, plus a category filter and a search of names and notes. Pending rows say **Pending**.
-Rows you added say **Added by hand** (or **Added by** the grown-up's name).
+in budget. The **Category** filter shows only the transactions sorted into one category (a split
+one shows under each of its parts). The search box looks through names and notes. A long list
+loads more with **Show more**. Pending rows say **Pending**. Rows you added say **Added by hand**,
+and **Added by** the grown-up's name when it was a grown-up's own device.
 
 Tap a transaction to sort it:
 
 * **One tap** on one of the five categories you used most recently, or pick any category from the
   list. That's two taps from the list to done. Afterwards a button offers **Always put [merchant]
   in [category]**, which makes a rule.
-* **Split between categories** to share one purchase. The parts have to add up exactly; the sheet
-  shows the difference as you type.
-* **Not in budget** leaves it out of every total. **Back to To sort** undoes any choice.
+* **Split between categories** to share one purchase into parts. The parts have to add up exactly;
+  the sheet shows the difference as you type ("$4.30 left to sort", "$0.70 too much", "The parts
+  add up"). Money out can't go into an income category.
+* **Not in budget** leaves it out of every total: a transfer between your own accounts, a card
+  payment, anything that isn't spending. **Back to To sort** undoes any choice.
 * **A row that needs review**: a split purchase posted for a different amount. Its parts stay, and
   the sheet says, for example, "Posted at $52.30, not $48. $4.30 isn't in a category yet." Tap
   **Add $4.30 to Groceries** (one chip for each part) to fix it.
 * **Looks like a transfer or card payment**: Budget leaves these for you to decide; **Not in
   budget** is the first choice.
 * A **note** of up to 500 characters, and **Counts in** to move one purchase to the month before or
-  after.
+  after the month of its date. A purchase on the 31st can count in next month, for example.
+* **Always put [merchant] in the category I pick** (a switch before you sort), or the button that
+  appears afterwards, makes a [rule](#rules) for that merchant.
 
 Money you put into a spending category as a refund reduces what you spent there. Money out can't go
 into an income category.
@@ -86,9 +92,12 @@ into an income category.
 ### Add by hand
 
 **Add by hand** records cash or anything not on a bank statement: what it was, the amount, money
-in or out, the date, an optional category and a note. To remove one, open it and choose **Delete
-this purchase** (it asks first). A transaction that came from a bank can't be deleted; mark it Not
-in budget instead.
+in or out, the date, an optional category and a note. To change what it was, the amount, money in or
+out or the date, open it and edit **What you added**. To remove one, open it and choose **Delete
+this purchase** (it asks first).
+
+A transaction that came from a bank can't be deleted or have its amount, date or name changed.
+Sort it, or mark it **Not in budget**, which leaves it out of every total.
 
 ## Rules
 
@@ -97,9 +106,11 @@ contains Transfer → Not in budget". Capital letters don't matter. The first ma
 list wins; use the arrows to reorder. A rule never changes something you sorted yourself.
 
 Saving a rule says how many transactions it will change (the ones still to sort and the ones this
-rule sorted before) and asks before applying. Each rule shows how many transactions it has sorted
-and when it last did. A rule whose category was archived turns off and shows **Needs a new
-category**.
+rule sorted before, never one you sorted yourself) and asks before applying (**Apply** or **Not
+now**). Applying again changes nothing the second time. Each rule shows how many transactions it
+has sorted and when it last did, and who added it. A rule whose category was archived or removed
+turns off and shows **Needs a new category**: open it and pick one to turn it back on. Deleting a
+rule leaves the transactions it sorted where they are.
 
 ## Settings
 

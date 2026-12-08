@@ -116,9 +116,13 @@ function GroupSheet({ group, groups, onClose, onSaved }: { group: BudgetGroup | 
     } catch (e) { toast(say(e), true); if (e instanceof BudgetConflictError) onSaved() } finally { setBusy(false) }
   }
   const remove = async () => {
-    if (!existing || !(await dialog.confirm({ title: t('Delete “{name}”?', { name: existing.name }), body: t('Categories with history are archived instead, so past months stay as they were.'), confirmLabel: t('Delete'), danger: true }))) return
+    if (!existing || !(await dialog.confirm({ title: t('Delete “{name}”?', { name: existing.name }), body: t('Its categories have to be moved or removed first. A group that was used in past months is archived instead, so they stay as they were.'), confirmLabel: t('Delete'), danger: true }))) return
     setBusy(true)
-    try { await budgetApi.deleteGroup(existing.id); onSaved(); onClose() } catch (e) { toast(say(e), true) } finally { setBusy(false) }
+    try {
+      const r = await budgetApi.deleteGroup(existing.id)
+      if (r.result === 'archived') toast(t('Archived: {name}. Its history stays.', { name: existing.name }))
+      onSaved(); onClose()
+    } catch (e) { toast(say(e), true) } finally { setBusy(false) }
   }
   return (
     <Sheet title={existing ? existing.name : t('Add a group')} onClose={() => { if (!busy) onClose() }} dismissable={!busy} dirty="auto" actions={<>
@@ -157,8 +161,8 @@ function CategorySheet({ category, data, onClose, onSaved }: { category: BudgetC
     if (!existing || !(await dialog.confirm({ title: t('Delete “{name}”?', { name: existing.name }), body: t('If it has transactions or a plan, it is archived instead and stays in the months where it was used.'), confirmLabel: t('Delete'), danger: true }))) return
     setBusy(true)
     try {
-      const r = (await budgetApi.deleteCategory(existing.id)) as { archived?: boolean } | undefined
-      if (r?.archived) toast(t('Archived: {name}. Its history stays.', { name: existing.name }))
+      const r = await budgetApi.deleteCategory(existing.id)
+      if (r.result === 'archived') toast(t('Archived: {name}. Its history stays.', { name: existing.name }))
       onSaved(); onClose()
     } catch (e) { toast(say(e), true) } finally { setBusy(false) }
   }

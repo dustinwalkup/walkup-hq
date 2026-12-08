@@ -46,7 +46,7 @@ export default function BudgetRules({ data, tick, reload }: { data: GroupsAnswer
         : <ul className="budget-rule-list">
           {sorted.map((r, i) => {
             const c = cat(r.categoryId)
-            const needs = r.outcome === 'category' && (!c || c.archived)
+            const needs = r.needsCategory || (r.outcome === 'category' && (!c || c.archived))
             const result = r.outcome === 'excluded' ? t('Not in budget') : c ? categoryLabel(c) : t('A category that’s gone')
             const by = members.find(m => m.id === r.createdBy)?.name
             return (

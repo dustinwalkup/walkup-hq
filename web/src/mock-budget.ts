@@ -25,7 +25,7 @@ let groups: Group[] = []
 let categories: BudgetCategory[] = []
 const plans = new Map<string, { plannedCents: number; version: number }>() // `${month}|${categoryId}`
 const months = new Set<string>() // months that have a plan
-let transactions: (Transaction & { createdBy?: string | null })[] = []
+let transactions: Transaction[] = []
 let rules: BudgetRule[] = []
 let rev = 1
 let startMonth: string = addMonths(thisMonth, -1)
@@ -66,7 +66,7 @@ function seedPlans(month: string, scale = 1) {
 
 const base = (p: Partial<Transaction> & Pick<Transaction, 'id' | 'date' | 'amountCents' | 'name'>): Transaction => ({
   accountId: 'acct-checking', source: 'plaid', pending: false, budgetMonth: monthOf(p.date), merchant: null, note: null, state: 'uncategorized', sortedBy: null,
-  splits: [], needsReview: false, hint: null, version: 1, ...p,
+  splits: [], needsReview: false, hint: null, version: 1, createdBy: null, ...p,
 })
 const one = (name: string, cents: number): Split[] => [{ id: uid(), categoryId: cat(name), amountCents: cents }]
 
@@ -102,10 +102,10 @@ function seedTransactions() {
 
 function seedRules() {
   rules = [
-    { id: 'rule-1', field: 'merchant', match: 'is', pattern: 'Corner Market', outcome: 'category', categoryId: cat('Groceries'), accountId: null, sort: 0, enabled: true, hits: 14, lastHitAt: new Date().toISOString(), version: 1, createdBy: 'm1' },
-    { id: 'rule-2', field: 'merchant', match: 'contains', pattern: 'Fuel Stop', outcome: 'category', categoryId: cat('Gas'), accountId: null, sort: 1, enabled: true, hits: 9, lastHitAt: new Date().toISOString(), version: 1, createdBy: 'm2' },
-    { id: 'rule-3', field: 'description', match: 'contains', pattern: 'Sunny Streaming', outcome: 'category', categoryId: cat('Subscriptions'), accountId: null, sort: 2, enabled: true, hits: 0, lastHitAt: null, version: 1, createdBy: 'm1' },
-    { id: 'rule-4', field: 'description', match: 'contains', pattern: 'Move to savings', outcome: 'excluded', categoryId: null, accountId: null, sort: 3, enabled: true, hits: 3, lastHitAt: new Date().toISOString(), version: 1, createdBy: 'm1' },
+    { id: 'rule-1', field: 'merchant', match: 'is', pattern: 'Corner Market', outcome: 'category', categoryId: cat('Groceries'), accountId: null, sort: 0, enabled: true, hits: 14, lastHitAt: new Date().toISOString(), version: 1, needsCategory: false, createdBy: 'm1' },
+    { id: 'rule-2', field: 'merchant', match: 'contains', pattern: 'Fuel Stop', outcome: 'category', categoryId: cat('Gas'), accountId: null, sort: 1, enabled: true, hits: 9, lastHitAt: new Date().toISOString(), version: 1, needsCategory: false, createdBy: 'm2' },
+    { id: 'rule-3', field: 'description', match: 'contains', pattern: 'Sunny Streaming', outcome: 'category', categoryId: cat('Subscriptions'), accountId: null, sort: 2, enabled: true, hits: 0, lastHitAt: null, version: 1, needsCategory: false, createdBy: 'm1' },
+    { id: 'rule-4', field: 'description', match: 'contains', pattern: 'Move to savings', outcome: 'excluded', categoryId: null, accountId: null, sort: 3, enabled: true, hits: 3, lastHitAt: new Date().toISOString(), version: 1, needsCategory: false, createdBy: 'm1' },
   ]
 }
 
@@ -204,10 +204,11 @@ export async function mockBudgetRequest(path: string, options: RequestInit & { h
   if (what === 'access') return accessAnswer()
   if (accessAnswer().access === 'denied') throw fail(403, "Budget isn't open to this device.")
   if (what === 'session') {
-    if (method === 'DELETE') { token = null; return { ok: true } }
+    if (method === 'DELETE') { token = null; return undefined }
     if (id === 'pin') {
-      if (wrongPins >= 5) throw fail(429, say('Too many tries. Try again in {n} minutes.', { n: 15 }), { error: 'Too many tries.', waitMinutes: 15, retryAfterSeconds: 900 })
-      if (!pinSet || body.pin !== MOCK_PIN) { wrongPins++; throw fail(400, say("That PIN didn't work.")) }
+      if (wrongPins >= 5) throw fail(429, say('Too many tries. Wait a few minutes.'), { error: 'Too many tries. Wait a few minutes.', waitMinutes: 15, retryAfterSeconds: 900 })
+      if (!pinSet) throw fail(400, say('No Budget PIN is set. Open Budget with a grown-up’s passkey.'))
+      if (body.pin !== MOCK_PIN) { wrongPins++; throw fail(400, say("That PIN didn't work")) }
       wrongPins = 0; token = uid()
       return { token, idleSeconds: 300, maxSeconds: 1800 }
     }
@@ -222,7 +223,8 @@ export async function mockBudgetRequest(path: string, options: RequestInit & { h
   }
   if (what === 'pin') {
     if (accessAnswer().access !== 'direct') throw fail(403, "Budget isn't open to this device.")
-    pinSet = method === 'PUT'; bump(); return { ok: true }
+    if (method === 'PUT' && !/^\d{6,12}$/.test(String(body.pin ?? ''))) throw fail(400, say('The PIN must be 6 to 12 digits'))
+    pinSet = method === 'PUT'; bump(); return undefined
   }
   if (what === 'setup') {
     if (!groups.length) {
@@ -245,10 +247,13 @@ export async function mockBudgetRequest(path: string, options: RequestInit & { h
     if (action === 'plans') {
       const key = `${month}|${third}`
       const was = plans.get(key)
+      if (month < startMonth) throw fail(400, say('That month is before your budget starts.'))
+      if (was && body.version === undefined) throw fail(409, say('{name} changed this since you opened it.', { name: 'Sam' }), { error: 'conflict', current: copy({ month, categoryId: third, ...was }), changedBy: 'Sam' })
+      if (!was && body.version !== undefined) throw fail(400, say('That plan changed. Reload the month.'))
       if (was) checkVersion(was, body.version, { month, categoryId: third, ...was })
       plans.set(key, { plannedCents: body.plannedCents, version: (was?.version ?? 0) + 1 })
       months.add(month); bump()
-      return { ok: true }
+      return monthView(month)
     }
     return monthView(month)
   }
@@ -270,10 +275,10 @@ function groupsRoute(method: string, id: string | undefined, body: any) {
     const { version: _v, ...rest } = body
     Object.assign(g, rest, { version: g.version + 1 }); bump(); return copy(g)
   }
-  if (g.kind === 'income' && groups.filter(x => x.kind === 'income' && !x.archived).length === 1) throw fail(400, say('Budget needs at least one income group.'))
-  const used = categories.some(c => c.groupId === g.id && (transactions.some(x => x.splits.some(s => s.categoryId === c.id)) || [...plans.keys()].some(k => k.endsWith(`|${c.id}`))))
-  if (used) { g.archived = true; categories.filter(c => c.groupId === g.id).forEach(c => { c.archived = true }); bump(); return { archived: true } }
-  groups = groups.filter(x => x.id !== id); categories = categories.filter(c => c.groupId !== id); bump(); return { archived: false }
+  if (g.kind === 'income' && groups.filter(x => x.kind === 'income' && !x.archived).length === 1) throw fail(400, say('Keep at least one income group.'))
+  if (categories.some(c => c.groupId === g.id && !c.archived)) throw fail(400, say('Move or remove its categories first.'))
+  if (categories.some(c => c.groupId === g.id)) { g.archived = true; g.version += 1; bump(); return { result: 'archived' as const } }
+  groups = groups.filter(x => x.id !== id); bump(); return { result: 'deleted' as const }
 }
 
 function categoriesRoute(method: string, id: string | undefined, body: any) {
@@ -288,12 +293,13 @@ function categoriesRoute(method: string, id: string | undefined, body: any) {
     checkVersion(c, body.version, c)
     const { version: _v, ...rest } = body
     Object.assign(c, rest, { version: c.version + 1 })
-    if (c.archived) rules.forEach(r => { if (r.categoryId === c.id) r.enabled = false })
+    if (c.archived) rules.forEach(r => { if (r.categoryId === c.id) { r.enabled = false; r.needsCategory = true } })
     bump(); return copy(c)
   }
   const used = transactions.some(x => x.splits.some(s => s.categoryId === c.id)) || [...plans.keys()].some(k => k.endsWith(`|${c.id}`))
-  if (used) { c.archived = true; rules.forEach(r => { if (r.categoryId === c.id) r.enabled = false }); bump(); return { archived: true } }
-  categories = categories.filter(x => x.id !== id); bump(); return { archived: false }
+  rules.forEach(r => { if (r.categoryId === c.id) { r.enabled = false; r.needsCategory = true } })
+  if (used) { c.archived = true; c.version += 1; bump(); return { result: 'archived' as const } }
+  categories = categories.filter(x => x.id !== id); bump(); return { result: 'deleted' as const }
 }
 
 const nameOf = (x: Transaction) => `${x.name} ${x.merchant ?? ''} ${x.note ?? ''}`.toLowerCase()
@@ -313,7 +319,7 @@ function transactionsRoute(method: string, id: string | undefined, q: URLSearchP
   }
   if (method === 'POST') {
     const x = base({ id: uid(), date: body.date, amountCents: body.amountCents, name: body.name, merchant: body.merchant ?? null, note: body.note ?? null, accountId: body.accountId ?? null, source: 'manual' })
-    ;(x as Transaction & { createdBy?: string }).createdBy = 'm1'
+    x.createdBy = 'm1'
     if (body.splits?.length) { validSplits(x, body.splits); x.splits = body.splits.map((s: Split) => ({ ...s, id: uid() })); x.state = 'categorized'; x.sortedBy = 'person' }
     transactions.unshift(x); bump(); return copy(x)
   }
@@ -321,9 +327,20 @@ function transactionsRoute(method: string, id: string | undefined, q: URLSearchP
   if (!x) throw fail(404, 'Transaction not found')
   if (method === 'DELETE') {
     if (x.source !== 'manual') throw fail(403, say("Bank transactions can't be deleted. Mark them Not in budget instead."))
-    transactions = transactions.filter(r => r.id !== id); bump(); return { ok: true }
+    transactions = transactions.filter(r => r.id !== id); bump(); return undefined
   }
   checkVersion(x, body.version, x)
+  if (['date', 'amountCents', 'name', 'merchant'].some(k => body[k] !== undefined)) {
+    if (x.source !== 'manual') throw fail(403, say("A transaction from the bank can't be edited. You can sort it, or mark it Not in budget."))
+    if (body.amountCents === 0) throw fail(400, say('The amount can’t be 0.'))
+    if (body.name !== undefined) x.name = String(body.name).trim()
+    if (body.merchant !== undefined) x.merchant = body.merchant ? String(body.merchant).trim() : null
+    if (body.date !== undefined) { x.date = body.date; if (body.budgetMonth === undefined) x.budgetMonth = monthOf(body.date) }
+    if (body.amountCents !== undefined) {
+      x.amountCents = body.amountCents
+      if (x.splits.length === 1 && body.splits === undefined) x.splits = [{ ...x.splits[0], amountCents: body.amountCents }]
+    }
+  }
   if (body.note !== undefined) x.note = body.note
   if (body.budgetMonth !== undefined) {
     const step = (body.budgetMonth > x.budgetMonth ? 1 : -1)
@@ -337,7 +354,7 @@ function transactionsRoute(method: string, id: string | undefined, q: URLSearchP
     x.needsReview = x.splits.reduce((n, s) => n + s.amountCents, 0) !== x.amountCents
     if (body.makeRule && x.splits[0] && (x.merchant || x.name)) {
       const pattern = x.merchant ?? x.name
-      if (!rules.some(r => r.pattern.toLowerCase() === pattern.toLowerCase())) rules.push({ id: uid(), field: x.merchant ? 'merchant' : 'description', match: 'is', pattern, outcome: 'category', categoryId: x.splits[0].categoryId, accountId: null, sort: rules.length, enabled: true, hits: 0, lastHitAt: null, version: 1, createdBy: 'm1' })
+      if (!rules.some(r => r.pattern.toLowerCase() === pattern.toLowerCase())) rules.push({ id: uid(), field: x.merchant ? 'merchant' : 'description', match: 'is', pattern, outcome: 'category', categoryId: x.splits[0].categoryId, accountId: null, sort: rules.length, enabled: true, hits: 0, lastHitAt: null, version: 1, needsCategory: false, createdBy: 'm1' })
     }
   }
   if (body.state === 'excluded') { x.state = 'excluded'; x.splits = []; x.needsReview = false; x.sortedBy = 'person'; x.hint = null }
@@ -353,18 +370,19 @@ const matches = (r: BudgetRule, x: Transaction) => {
 const rulePreview = (r: BudgetRule) => transactions.filter(x => matches(r, x) && x.state === 'uncategorized' && !x.pending).length
 
 function rulesRoute(method: string, id: string | undefined, action: string | undefined, body: any) {
-  if (method === 'GET' && !id) return copy([...rules].sort((a, b) => a.sort - b.sort))
+  if (method === 'GET' && !id) return { rules: copy([...rules].sort((a, b) => a.sort - b.sort)) }
   if (method === 'POST' && !id) {
-    const r: BudgetRule = { id: uid(), field: body.field, match: body.match, pattern: body.pattern, outcome: body.outcome, categoryId: body.categoryId ?? null, accountId: body.accountId ?? null, sort: rules.length, enabled: true, hits: 0, lastHitAt: null, version: 1, createdBy: 'm1' }
+    const r: BudgetRule = { id: uid(), field: body.field, match: body.match, pattern: body.pattern, outcome: body.outcome, categoryId: body.categoryId ?? null, accountId: body.accountId ?? null, sort: rules.length, enabled: true, hits: 0, lastHitAt: null, version: 1, needsCategory: false, createdBy: 'm1' }
     rules.push(r); bump(); return copy(r)
   }
   if (method === 'PUT' && id === 'order') {
-    rules.forEach(r => { r.sort = (body.ids as string[]).indexOf(r.id) }); rules.sort((a, b) => a.sort - b.sort); bump(); return { ok: true }
+    rules.forEach(r => { r.sort = (body.ids as string[]).indexOf(r.id) }); rules.sort((a, b) => a.sort - b.sort); bump(); return { rules: copy(rules) }
   }
   const r = rules.find(x => x.id === id)
   if (!r) throw fail(404, 'Rule not found')
   if (action === 'preview') return { count: rulePreview(r) }
   if (action === 'apply') {
+    if (!r.enabled) throw fail(400, say('This rule is turned off. Turn it on, or pick a category for it, first.'))
     let count = 0
     for (const x of transactions) {
       if (!matches(r, x) || x.state !== 'uncategorized' || x.pending) continue
@@ -376,8 +394,10 @@ function rulesRoute(method: string, id: string | undefined, action: string | und
     r.hits += count; r.lastHitAt = new Date().toISOString(); bump()
     return { count }
   }
-  if (method === 'DELETE') { rules = rules.filter(x => x.id !== id); bump(); return { ok: true } }
+  if (method === 'DELETE') { rules = rules.filter(x => x.id !== id); bump(); return undefined }
   checkVersion(r, body.version, r)
   const { version: _v, ...rest } = body
-  Object.assign(r, rest, { version: r.version + 1 }); bump(); return copy(r)
+  Object.assign(r, rest, { version: r.version + 1 })
+  if (body.categoryId || body.outcome === 'excluded') { r.needsCategory = false; r.enabled = body.enabled ?? true }
+  bump(); return copy(r)
 }

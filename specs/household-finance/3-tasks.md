@@ -315,7 +315,7 @@ Release 2.
       - error answers carry no internals.
     - _Requirements: 17.1–17.3, 17.5, 17.6_
 
-- [ ] 6. The Budget screen _(lane E; built on the mock first)_
+- [x] 6. The Budget screen _(lane E; built on the mock first)_
   - [x] 6.1 Add the API module and the demo mock _(M)_
     - `budget-api.ts` calls through `req` (exported from `api.ts` as `request`), adds
       `X-Budget-Session`, and turns 409 and 401 `locked` into typed errors.
@@ -382,7 +382,7 @@ Release 2.
     - Poll `/rev` every 20 s while the screen is open and reload the open tab when it changes.
       Stop when the screen is closed or locked. Test the polling logic with a fake clock.
     - _Requirements: 2.8; design D14_
-  - [ ] 6.9 Connect the screen to the real server and finish Release 1 _(M)_
+  - [x] 6.9 Connect the screen to the real server and finish Release 1 _(M)_
     - Run the non-mock build against a local server with each lane's routes. Fix the
       differences between the mock and the server.
     - Docs: `docs/using/budget.md` (planning, sorting, rules, the kitchen-screen sign-in);

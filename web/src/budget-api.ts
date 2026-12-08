@@ -29,22 +29,30 @@ export type Transaction = {
   id: string; accountId: string | null; source: 'plaid' | 'manual'; pending: boolean; amountCents: number; date: string; budgetMonth: string
   name: string; merchant: string | null; note: string | null; state: TransactionState; sortedBy: 'person' | 'rule' | 'transfer' | 'carried' | null
   splits: Split[]; needsReview: boolean; hint: string | null; version: number
-  /** The grown-up who added it by hand (the server may send it for manual rows). */
-  createdBy?: string | null
+  /** Member id of the grown-up who added it by hand; null for bank rows and for a device with no grown-up behind it. */
+  createdBy: string | null
 }
 export type TransactionPage = { transactions: Transaction[]; cursor: string | null }
 export type TransactionFilter = 'all' | 'to-sort' | 'needs-review' | 'pending' | 'not-in-budget'
 export type TransactionQuery = { month?: string; filter?: TransactionFilter; accountId?: string; categoryId?: string; q?: string; cursor?: string }
 export type TransactionInput = { accountId?: string | null; date: string; amountCents: number; name: string; merchant?: string | null; note?: string | null; splits?: Split[] }
-export type TransactionPatch = { version: number; splits?: Split[]; state?: TransactionState; note?: string | null; budgetMonth?: string; makeRule?: boolean }
+export type TransactionPatch = {
+  version: number; splits?: Split[]; state?: TransactionState; note?: string | null; budgetMonth?: string; makeRule?: boolean
+  /** Only for a row added by hand: a bank row answers 403. */
+  date?: string; amountCents?: number; name?: string; merchant?: string | null
+}
 export type RuleField = 'merchant' | 'description'
 export type RuleMatch = 'is' | 'contains'
 export type RuleOutcome = 'category' | 'excluded'
 export type BudgetRule = {
   id: string; field: RuleField; match: RuleMatch; pattern: string; outcome: RuleOutcome; categoryId: string | null; accountId: string | null
   sort: number; enabled: boolean; hits: number; lastHitAt: string | null; version: number
-  createdBy?: string | null
+  /** Turned off because its category was removed: it asks for a new one. */
+  needsCategory: boolean
+  /** Member id of who made it; null when no grown-up was behind the device. */
+  createdBy: string | null
 }
+export type DeleteResult = { result: 'deleted' | 'archived' }
 export type RuleInput = { field: RuleField; match: RuleMatch; pattern: string; outcome: RuleOutcome; categoryId?: string | null; accountId?: string | null }
 export type RulePatch = Partial<RuleInput> & { enabled?: boolean; version: number }
 
@@ -105,7 +113,6 @@ export const queryString = (q: Record<string, string | undefined>): string => {
   const s = p.toString()
   return s ? `?${s}` : ''
 }
-const list = <T,>(answer: T[] | Record<string, T[]>, key: string): T[] => (Array.isArray(answer) ? answer : answer[key] ?? [])
 
 export const budgetApi = {
   access: () => budgetRequest<AccessAnswer>('/access'),
@@ -118,32 +125,33 @@ export const budgetApi = {
   passkeyOptions: () => budgetRequest<Record<string, unknown>>('/session/passkey/options', { method: 'POST', quiet: true }),
   passkeyVerify: (response: unknown) => budgetRequest<SessionAnswer>('/session/passkey/verify', { ...json('POST', { response }), quiet: true }),
   closeSession: () => budgetRequest<void>('/session', { method: 'DELETE', quiet: true }),
-  setPin: (pin: string) => budgetRequest<{ ok: boolean }>('/pin', json('PUT', { pin })),
-  removePin: () => budgetRequest<{ ok: boolean }>('/pin', { method: 'DELETE' }),
+  setPin: (pin: string) => budgetRequest<void>('/pin', json('PUT', { pin })),
+  removePin: () => budgetRequest<void>('/pin', { method: 'DELETE' }),
 
   setup: (starter: boolean) => budgetRequest<GroupsAnswer>('/setup', json('POST', { starter })),
   groups: () => budgetRequest<GroupsAnswer>('/groups'),
   createGroup: (body: { name: string; kind: GroupKind }) => budgetRequest<BudgetGroup>('/groups', json('POST', body)),
   patchGroup: (id: string, body: { name?: string; sort?: number; archived?: boolean; version: number }) => budgetRequest<BudgetGroup>(seg('groups', id), json('PATCH', body)),
-  deleteGroup: (id: string) => budgetRequest<unknown>(seg('groups', id), { method: 'DELETE' }),
+  deleteGroup: (id: string) => budgetRequest<DeleteResult>(seg('groups', id), { method: 'DELETE' }),
   createCategory: (body: { groupId: string; name: string; emoji?: string | null }) => budgetRequest<BudgetCategory>('/categories', json('POST', body)),
   patchCategory: (id: string, body: { name?: string; emoji?: string | null; groupId?: string; sort?: number; archived?: boolean; version: number }) => budgetRequest<BudgetCategory>(seg('categories', id), json('PATCH', body)),
-  deleteCategory: (id: string) => budgetRequest<unknown>(seg('categories', id), { method: 'DELETE' }),
+  deleteCategory: (id: string) => budgetRequest<DeleteResult>(seg('categories', id), { method: 'DELETE' }),
 
   month: (month: string) => budgetRequest<MonthView>(seg('months', month)),
   startMonth: (month: string, copyFrom?: string) => budgetRequest<MonthView>(seg('months', month, 'start'), json('POST', copyFrom ? { copyFrom } : {})),
-  setPlan: (month: string, categoryId: string, plannedCents: number, version: number) => budgetRequest<unknown>(seg('months', month, 'plans', categoryId), json('PUT', { plannedCents, version })),
+  /** `version` is the plan's `planVersion` from the month view; leave it out for a category with no plan yet (null). Answers the month. */
+  setPlan: (month: string, categoryId: string, plannedCents: number, version: number | null) => budgetRequest<MonthView>(seg('months', month, 'plans', categoryId), json('PUT', { plannedCents, ...(version === null ? {} : { version }) })),
 
   transactions: (q: TransactionQuery = {}) => budgetRequest<TransactionPage>(seg('transactions') + queryString(q)),
   createTransaction: (body: TransactionInput) => budgetRequest<Transaction>('/transactions', json('POST', body)),
   patchTransaction: (id: string, body: TransactionPatch) => budgetRequest<Transaction>(seg('transactions', id), json('PATCH', body)),
-  deleteTransaction: (id: string) => budgetRequest<unknown>(seg('transactions', id), { method: 'DELETE' }),
+  deleteTransaction: (id: string) => budgetRequest<void>(seg('transactions', id), { method: 'DELETE' }),
 
-  rules: async () => list<BudgetRule>(await budgetRequest<BudgetRule[] | { rules: BudgetRule[] }>('/rules'), 'rules'),
+  rules: async () => (await budgetRequest<{ rules: BudgetRule[] }>('/rules')).rules,
   createRule: (body: RuleInput) => budgetRequest<BudgetRule>('/rules', json('POST', body)),
   patchRule: (id: string, body: RulePatch) => budgetRequest<BudgetRule>(seg('rules', id), json('PATCH', body)),
-  deleteRule: (id: string) => budgetRequest<unknown>(seg('rules', id), { method: 'DELETE' }),
-  reorderRules: (ids: string[]) => budgetRequest<unknown>('/rules/order', json('PUT', { ids })),
+  deleteRule: (id: string) => budgetRequest<void>(seg('rules', id), { method: 'DELETE' }),
+  reorderRules: async (ids: string[]) => (await budgetRequest<{ rules: BudgetRule[] }>('/rules/order', json('PUT', { ids }))).rules,
   previewRule: (id: string) => budgetRequest<{ count: number }>(seg('rules', id, 'preview')),
-  applyRule: (id: string) => budgetRequest<{ count?: number }>(seg('rules', id, 'apply'), { method: 'POST' }),
+  applyRule: (id: string) => budgetRequest<{ count: number }>(seg('rules', id, 'apply'), { method: 'POST' }),
 }
