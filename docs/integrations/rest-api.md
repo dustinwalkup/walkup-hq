@@ -67,6 +67,8 @@ General API calls aren't rate-limited. Only credential guessing is. "Per address
 | Night PIN check | 5 wrong tries per device and 30 for the whole family per 15 minutes (429) |
 | Budget PIN check (`POST /api/budget/session/pin`) | 5 wrong tries per device and 20 for the whole family per 15 minutes (429 with `waitMinutes` and a `Retry-After` header) |
 | Budget bank connections (`POST /api/budget/connect`) | 10 per minute for the whole family (429) |
+| Budget Refresh (`POST /api/budget/connections/{id}/refresh`) | Once per bank every 15 minutes (429 with `lastSyncedAt` and `availableAt`), and 20 a minute for the whole family |
+| Plaid's webhook (`POST /api/budget/plaid/webhook`) | 60 per minute for the whole family (429). Public: it needs no key, only Plaid's signed token, and a request that fails the check is ignored with a 200 |
 | Shared recipe pages and photos (`/r/*`) | 120 per minute per address |
 | Google Photos pictures (`GET /api/google-photos/next`) | 300 per hour per key |
 | Connecting Google Photos | 20 per hour |

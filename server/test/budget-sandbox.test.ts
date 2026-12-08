@@ -11,6 +11,7 @@ import {
   PlaidError, createLinkToken, exchangePublicToken, getAccounts, getLinkToken, removeItem, syncTransactions,
 } from '../src/budget/plaid.ts';
 import { keepAccounts } from '../src/budget/connect.ts';
+import { applyPage } from '../src/budget/apply.ts';
 import type { Env } from '../src/env.ts';
 
 const keysFromFile = (): Record<string, string> => {
@@ -87,6 +88,13 @@ test('SB-01: link token, a user_good sign-in, exchange, accounts, one sync page,
       assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(t.date), 'a YYYY-MM-DD date');
       assert.equal(typeof t.pending, 'boolean');
     }
+    // The real page goes through the importer's pure step: every row of a kept account is stored, with whole cents.
+    const plan = applyPage({
+      page, connectionId: 'sandbox-conn', startMonth: '2000-01', now: new Date().toISOString(), rules: [],
+      accounts: kept.map((k, i) => ({ plaidAccountId: k.plaidAccountId, id: `acct-${i}`, inBudget: true, isCredit: k.type === 'credit' })), rows: [],
+    });
+    assert.ok(plan.inserts.length > 0 || page.added.length === 0);
+    assert.ok(plan.inserts.every((n) => Number.isInteger(n.amountCents) && /^\d{4}-\d{2}$/.test(n.budgetMonth)));
   } finally {
     // 5. Remove the Item, so the sandbox account stays clean.
     if (accessToken) await removeItem(env, auth(accessToken));

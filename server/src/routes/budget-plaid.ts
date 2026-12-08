@@ -1,7 +1,7 @@
 // Bank connections over the API (tasks 8.1 to 8.6): connect, check, match, the connection list and account edits.
 // The guard (routes/budget.ts) runs before every handler here; none of them checks access itself. Every write is one
 // budgetBatch or updateVersioned, none emits an event, and none logs a body or a token. The logic is in budget/connect.ts.
-// Task 9 adds refresh, disconnect and the webhook beside these.
+// Task 9 adds refresh, disconnect, unlink and Plaid's webhook beside these (budget/sync.ts, disconnect.ts, unlink.ts, webhook-verify.ts).
 import { createRoute, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { createRouter } from '../router.ts';
@@ -12,8 +12,15 @@ import { stored } from '../i18n.ts';
 import { budgetActor } from '../budget/actor.ts';
 import { conflictBody, updateVersioned } from '../budget/db.ts';
 import { ConnectError, accountDto, checkConnect, confirmMatches, listConnections, startConnect, type Who } from '../budget/connect.ts';
+import { disconnectConnection } from '../budget/disconnect.ts';
+import { RefreshWaitError, refreshConnection } from '../budget/sync.ts';
+import { dtoFor, BudgetInputError } from '../budget/transactions.ts';
+import { unlinkTransaction } from '../budget/unlink.ts';
+import { applyWebhook, verifyWebhook } from '../budget/webhook-verify.ts';
+import { checkRate } from '../ratelimit.ts';
 import {
-  AccountPatchSchema, AccountSchema, BudgetConflictSchema, BudgetLockedSchema, CheckResponseSchema, ConnectInputSchema, ConnectResponseSchema, ConnectionsResponseSchema, MatchInputSchema,
+  AccountPatchSchema, AccountSchema, BudgetConflictSchema, BudgetLockedSchema, CheckResponseSchema, ConnectInputSchema, ConnectResponseSchema, ConnectionsResponseSchema, DisconnectQuerySchema,
+  DisconnectResponseSchema, MatchInputSchema, RefreshResponseSchema, RefreshTooSoonSchema, UnlinkResponseSchema, WebhookAckSchema,
 } from '../budget/types.ts';
 
 export const budgetPlaidRoutes = createRouter();
@@ -122,5 +129,94 @@ budgetPlaidRoutes.openapi(
     const r = await updateVersioned(c.env.DB, { table: 'budget_accounts', where: { id }, version: p.version, set, updatedBy: await budgetActor(c) });
     if (r.ok) return c.json(accountDto(r.row), 200);
     return r.missing ? c.json({ error: stored('error', 'Not found') }, 404) : c.json(conflictBody(r), 409);
+  },
+);
+
+// --- Refresh, disconnect, unlink (tasks 9.5, 9.7, 9.8) --------------------------------------------------------------
+
+budgetPlaidRoutes.openapi(
+  createRoute({
+    method: 'post', path: '/api/budget/connections/{id}/refresh', tags: ['Budget'], security,
+    summary: 'Check a bank now',
+    description: "Runs one import page right away, within the request. Allowed once per bank every 15 minutes: a second try answers 429 with `lastSyncedAt` (when it was last checked) and `availableAt` (when Refresh works again). Refused (409) while the bank needs signing in again (use Reconnect) or its accounts still wait to be matched, 400 for a disconnected bank, and rate-limited. `checked` is false when the bank couldn't be reached just now; the bank's status then says what is wrong. `importing` is true while more is still to come.",
+    request: { params: IdParam },
+    responses: {
+      200: json(RefreshResponseSchema), 400: { description: 'That bank was disconnected', ...errBody }, 409: { description: 'The bank needs signing in again, or its accounts need matching first', ...errBody },
+      429: { description: 'Checked too recently, or too many tries', content: { 'application/json': { schema: RefreshTooSoonSchema.partial({ lastSyncedAt: true, availableAt: true }) } } },
+      503: { description: "Plaid isn't set up on this server", ...errBody }, ...guarded,
+    },
+  }),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    try {
+      const r = await refreshConnection(c.env, id);
+      return c.json({ ...r, status: r.status as z.infer<typeof RefreshResponseSchema>['status'] }, 200);
+    } catch (e) {
+      if (e instanceof RefreshWaitError) return c.json({ error: e.message, lastSyncedAt: e.lastSyncedAt, availableAt: e.availableAt }, 429);
+      if (e instanceof ConnectError) return c.json({ error: e.message }, e.status) as never;
+      throw e;
+    }
+  },
+);
+
+budgetPlaidRoutes.openapi(
+  createRoute({
+    method: 'delete', path: '/api/budget/connections/{id}', tags: ['Budget'], security,
+    summary: 'Disconnect a bank',
+    description: "Removes the bank at Plaid and wipes its access token here; importing stops. Its transactions stay as history from a disconnected bank, unless `deleteTransactions=true` (the plan, categories and rules stay). If Plaid's removal fails the token is wiped anyway and `bankMayStillList` is true. The bank connection still counts as used: Plaid's Trial counts removed banks too. Safe to repeat.",
+    request: { params: IdParam, query: DisconnectQuerySchema },
+    responses: { 200: json(DisconnectResponseSchema), ...guarded },
+  }),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    const { deleteTransactions } = c.req.valid('query');
+    const r = await refusing(c, () => disconnectConnection(c.env, id, deleteTransactions === 'true'));
+    return 'res' in r ? (r.res as never) : c.json(r.ok, 200);
+  },
+);
+
+budgetPlaidRoutes.openapi(
+  createRoute({
+    method: 'post', path: '/api/budget/transactions/{id}/unlink', tags: ['Budget'], security,
+    summary: 'Undo a transfer or card payment match',
+    description: "Both sides leave \"Transfer\" / \"Card payment\" and go back to Uncategorized, and the importer doesn't match them again by itself. A side someone sorted into a category since keeps that choice and only loses the link. Answers with both transactions.",
+    request: { params: IdParam },
+    responses: { 200: json(UnlinkResponseSchema), 400: { description: "The transaction isn't matched with another one", ...errBody }, ...guarded },
+  }),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    try {
+      const ids = await unlinkTransaction(c.env.DB, id, await budgetActor(c));
+      const rows = await Promise.all(ids.map((x) => dtoFor(c.env, x)));
+      return c.json({ transactions: rows.filter((r): r is NonNullable<typeof r> => !!r) }, 200);
+    } catch (e) {
+      if (e instanceof BudgetInputError) return c.json({ error: e.message }, e.status as 400) as never;
+      throw e;
+    }
+  },
+);
+
+// --- Plaid's webhook (task 9.6) ----------------------------------------------------------------------------------
+
+const WEBHOOK_TRIES = 60; // per minute, for the whole family (R18.6)
+
+budgetPlaidRoutes.openapi(
+  createRoute({
+    method: 'post', path: '/api/budget/plaid/webhook', tags: ['Budget'], security: [],
+    summary: "Plaid's webhook (called by Plaid, not by the app)",
+    description: "Public: Plaid isn't a family key. The `Plaid-Verification` header is a signed token (ES256, at most 5 minutes old, carrying the SHA-256 of the raw body) checked against Plaid's published key. A valid webhook only marks a bank due for its next check or updates its status; anything in the body, above all transaction data, is never used. A webhook that fails any check is ignored and still answered 200. Rate-limited (429).",
+    responses: { 200: json(WebhookAckSchema, 'Received (or ignored)'), 429: { description: 'Too many webhooks in a minute', ...errBody }, 404: guarded[404] },
+  }),
+  async (c) => {
+    if (!(await checkRate(c.env.DB, 'budget-webhook', WEBHOOK_TRIES, 60_000))) return c.json({ error: stored('error', 'Too many tries. Wait a minute and try again.') }, 429) as never;
+    const raw = await c.req.text(); // read before anything parses it: the signature covers these exact bytes
+    try {
+      const verdict = await verifyWebhook(c.env, c.req.header('Plaid-Verification'), raw);
+      if (verdict.ok) await applyWebhook(c.env, raw);
+      else console.warn(`budget: webhook ignored (${verdict.reason})`); // the reason only, never the body or the token
+    } catch (e) {
+      console.error('budget: webhook failed:', e instanceof Error ? e.name : 'error');
+    }
+    return c.json({ received: true as const }, 200);
   },
 );

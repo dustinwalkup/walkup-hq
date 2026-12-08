@@ -198,9 +198,10 @@ export async function ownerBlock(c: Context<{ Bindings: Env }>, ...memberIds: (s
 // two display-pairing routes a not-yet-paired display calls before it has any key, and the
 // passkey ceremony routes that authenticate a not-yet-signed-in browser by other means
 // (a one-time registration token in the body, or the WebAuthn assertion itself), and the
-// recovery-code login (the code in the body is the credential).
+// recovery-code login (the code in the body is the credential), and Plaid's Budget webhook (a signed JWT
+// over the raw body is the credential: budget/webhook-verify.ts).
 const PUBLIC_PATH =
-  /^\/api\/health$|^\/api\/appearance$|^\/api\/oauth\/[^/]+\/callback$|^\/api\/pair$|^\/api\/pair\/poll$|^\/api\/setup$|^\/api\/setup\/claim$|^\/api\/passkeys\/register\/options$|^\/api\/passkeys\/register\/verify$|^\/api\/passkeys\/login\/options$|^\/api\/passkeys\/login\/verify$|^\/api\/recovery\/login$/;
+  /^\/api\/health$|^\/api\/appearance$|^\/api\/oauth\/[^/]+\/callback$|^\/api\/pair$|^\/api\/pair\/poll$|^\/api\/setup$|^\/api\/setup\/claim$|^\/api\/passkeys\/register\/options$|^\/api\/passkeys\/register\/verify$|^\/api\/passkeys\/login\/options$|^\/api\/passkeys\/login\/verify$|^\/api\/recovery\/login$|^\/api\/budget\/plaid\/webhook$/;
 
 // Central allow-list of what a 'display' scoped key may do (the wall iPad). Anything not
 // listed here is denied for display keys - deny by default, not scattered checks.

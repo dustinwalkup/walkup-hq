@@ -20,6 +20,9 @@ const OPEN_TO_ANY_SIGNED_IN = new Set(['GET /api/budget/access']); // the guard 
 /** The routes a shared device calls before it has a session (to open one, or to end it): the guard lets
  * `session-required` callers through to them and still refuses `denied` ones. */
 const OPENS_SESSION = /^\/api\/budget\/session(\/|$)/;
+/** Called by Plaid, not by a family key: public on purpose (auth.ts PUBLIC_PATH, the guard lets it through) and protected by its signed
+ * token instead (budget-webhook.test.ts, WH-02 and WH-06). Every caller reaches it, with no key at all, and it ignores what it can't verify. */
+const PUBLIC_ROUTES = new Set(['POST /api/budget/plaid/webhook']);
 /** Only a grown-up's own device may set or remove the PIN: the handler refuses a session. */
 const DIRECT_ONLY = new Set(['PUT /api/budget/pin', 'DELETE /api/budget/pin']);
 
@@ -62,6 +65,11 @@ test('route x caller: every /api/budget route in the registry matches the matrix
   const routes = app.openAPIRegistry.definitions.filter((d: any) => d.type === 'route' && /^\/api\/budget(\/|$)/.test(d.route.path)).map((d: any) => ({ method: String(d.route.method).toUpperCase(), path: url(d.route.path as string) }));
   assert.ok(routes.some((r) => r.method === 'GET' && r.path === '/api/budget/access'), 'GET /access is registered');
   for (const { method, path } of routes) {
+    if (PUBLIC_ROUTES.has(`${method} ${path}`)) {
+      for (const name of [...Object.keys(EXPECT), 'media']) assert.equal((await send(s, method, path, k[name as keyof typeof k], name)).status, 200, `${name} ${method} ${path}: public`);
+      assert.equal((await app.request(path, { method, body: '{}' }, s.env, s.ctx)).status, 200, `no key at all ${method} ${path}`);
+      continue;
+    }
     for (const [name, want] of Object.entries(EXPECT)) {
       const label = `${name} ${method} ${path}`;
       const res = await send(s, method, path, k[name as keyof typeof k], name);
@@ -90,7 +98,7 @@ test('route x caller with a valid Budget session: session-required callers reach
     for (const [name, want] of Object.entries(EXPECT)) {
       const label = `${name} ${method} ${path}`;
       const key = k[name as keyof typeof k];
-      if (OPEN_TO_ANY_SIGNED_IN.has(`${method} ${path}`)) continue;
+      if (OPEN_TO_ANY_SIGNED_IN.has(`${method} ${path}`) || PUBLIC_ROUTES.has(`${method} ${path}`)) continue;
       if (want === 'session-required') {
         const token = await openSession(s, key); // a fresh session for this one call: DELETE /session ends it
         const res = await send(s, method, path, key, name, { 'X-Budget-Session': token });

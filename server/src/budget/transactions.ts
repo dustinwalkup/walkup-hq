@@ -73,6 +73,7 @@ export function toDto(row: TransactionRow, words: Words, splits: SplitRow[]): Tr
     name: words.name, merchant: words.merchant, note: words.note, state: row.state, sortedBy: row.sorted_by,
     splits: splits.map((s) => ({ id: s.id, categoryId: s.category_id, amountCents: s.amount_cents })),
     needsReview: !!row.needs_review, hint: row.hint, version: row.version, createdBy: row.created_by,
+    linkKind: row.link_id && (row.link_kind === 'transfer' || row.link_kind === 'card_payment') ? row.link_kind : null,
   };
 }
 

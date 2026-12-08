@@ -151,6 +151,8 @@ export const TransactionRowSchema = z.object({
   id: Id, accountId: z.string().nullable(), source: z.enum(TRANSACTION_SOURCES), pending: z.boolean(), amountCents: CentsSchema, date: DaySchema, budgetMonth: MonthSchema,
   name: z.string(), merchant: z.string().nullable(), note: z.string().nullable(), state: z.enum(TRANSACTION_STATES), sortedBy: z.enum(SORTED_BY).nullable(),
   splits: z.array(SplitSchema), needsReview: z.boolean(), hint: z.string().nullable(), version: Version,
+  /** Set while the row is matched with its other side as a "Transfer" or a "Card payment" (Not in budget); `POST /transactions/{id}/unlink` undoes it. */
+  linkKind: z.enum(['transfer', 'card_payment']).nullable().optional(),
   /** Member id of who added it by hand ("Added by"); null for bank rows and for a device with no grown-up behind it. */
   createdBy: z.string().nullable(),
 }).openapi('BudgetTransaction');
@@ -190,7 +192,7 @@ export const RuleApplyResultSchema = z.object({ count: z.number().int() }).opena
 
 // --- Bank connections (Release 2) ----------------------------------------------------------------
 
-export const CONNECTION_STATUSES = ['importing', 'ok', 'needs_login', 'trouble', 'disconnected'] as const;
+export const CONNECTION_STATUSES = ['importing', 'ok', 'needs_login', 'revoked', 'trouble', 'disconnected'] as const;
 export const AccountSchema = z.object({
   id: Id, connectionId: z.string().nullable(), institutionName: z.string().nullable(), name: z.string(), mask: z.string().nullable(), type: z.string().nullable(), subtype: z.string().nullable(),
   inBudget: z.boolean(), balanceCents: CentsSchema.nullable(), availableCents: CentsSchema.nullable(), balanceAt: z.string().nullable(), version: Version,
@@ -201,6 +203,8 @@ export const ConnectionSchema = z.object({
   id: Id, institutionName: z.string(), status: z.enum(CONNECTION_STATUSES), expiresSoon: z.boolean(), lastSyncedAt: z.string().nullable(), accounts: z.array(AccountSchema),
   /** Member id of the grown-up who connected it ("Added by"); null when that device has no grown-up behind it. */
   createdBy: z.string().nullable(),
+  /** When "Refresh" works again for this bank (once per 15 minutes); null when it works now. */
+  refreshAvailableAt: z.string().nullable(),
   /** Set while new accounts wait for "Same account as … or a new account" (`POST /connect/{linkId}/match`); nothing is imported until then. */
   matchLinkId: z.string().nullable(),
 }).openapi('BudgetConnection');
@@ -229,6 +233,24 @@ export const CheckResponseSchema = z.object({
   /** The accounts that need a choice, while `status` is `needs_match`. */
   asks: z.array(MatchAskSchema),
 }).openapi('BudgetCheckResponse');
+
+export const RefreshResponseSchema = z.object({
+  status: z.enum(CONNECTION_STATUSES), lastSyncedAt: z.string().nullable(), lastRefreshAt: z.string(),
+  /** The page went through. False when the bank couldn't be reached just now, or another check was already running. */
+  checked: z.boolean(),
+  /** More is still to come ("Importing…"): the next scheduled run takes it. */
+  importing: z.boolean(),
+}).openapi('BudgetRefreshResponse');
+export const RefreshTooSoonSchema = z.object({ error: z.string(), lastSyncedAt: z.string().nullable(), availableAt: z.string() }).openapi('BudgetRefreshTooSoon');
+export const DisconnectQuerySchema = z.object({ deleteTransactions: z.enum(['true', 'false']).optional() });
+export const DisconnectResponseSchema = z.object({
+  /** Plaid's removal failed: the bank may still list Kinwall as connected (the token is wiped here anyway). */
+  removedAtPlaid: z.boolean(), bankMayStillList: z.boolean(), transactionsDeleted: z.boolean(),
+  /** Plain English for the screen, e.g. "Disconnected here. [bank] may still list Kinwall as connected."; null when there is nothing to add. */
+  message: z.string().nullable(),
+}).openapi('BudgetDisconnectResponse');
+export const UnlinkResponseSchema = z.object({ transactions: z.array(TransactionRowSchema) }).openapi('BudgetUnlinkResponse');
+export const WebhookAckSchema = z.object({ received: z.literal(true) }).openapi('BudgetWebhookAck');
 
 export type MonthView = z.infer<typeof MonthViewSchema>;
 export type TransactionDto = z.infer<typeof TransactionRowSchema>;

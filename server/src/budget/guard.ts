@@ -56,6 +56,11 @@ const OPENS_SESSION = (c: Context) => /^\/api\/budget\/session(\/|$)/.test(c.req
 /** Routes any signed-in key may call: they exist to say what the key may do. */
 const ANSWERS_EVERYONE = (c: Context) => c.req.method === 'GET' && c.req.path === '/api/budget/access';
 
+/** Plaid's webhook: public (auth.ts PUBLIC_PATH), because Plaid isn't a family key. Its own checks decide what it may do
+ * (budget/webhook-verify.ts): a valid one only marks a connection due or updates its status. Nothing else under
+ * /api/budget is exempt. */
+const PLAID_WEBHOOK = (c: Context) => c.req.method === 'POST' && c.req.path === '/api/budget/plaid/webhook';
+
 export const LOCKED: BudgetLocked = { error: 'Sign in to open Budget', locked: true };
 
 /** On every /api/budget/* route: 404 while the switch is off (R1.3), then the matrix. A `denied`
@@ -63,7 +68,7 @@ export const LOCKED: BudgetLocked = { error: 'Sign in to open Budget', locked: t
  * 401 `{ locked: true }` so the screen clears itself (R2A.8). */
 export async function budgetGuard(c: Context<{ Bindings: Env }>, next: Next) {
   if (!(await readFeatures(c.env.DB)).budget) return c.json({ error: 'Not found' }, 404);
-  if (ANSWERS_EVERYONE(c)) return next();
+  if (ANSWERS_EVERYONE(c) || PLAID_WEBHOOK(c)) return next();
   const { access } = await accessFor(c);
   if (access === 'denied') return c.json({ error: "Budget isn't open to this device" }, 403);
   if (access === 'session-required' && !OPENS_SESSION(c) && !(await budgetSessionOk(c, (await requestKey(c))?.id))) return c.json(LOCKED, 401);

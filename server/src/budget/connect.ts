@@ -198,6 +198,12 @@ export async function startConnect(env: Env, who: Who, connectionId: string | un
   return { linkId: id, url: link.hostedLinkUrl, slotsLeft: !update && left <= 2 ? left : null };
 }
 
+const REFRESH_COOLDOWN = 15 * 60_000; // "Refresh" works once per bank every 15 minutes (sync.ts)
+const refreshAvailableAt = (lastRefreshAt: string | null, now: Date): string | null => {
+  const at = lastRefreshAt ? new Date(Date.parse(lastRefreshAt) + REFRESH_COOLDOWN) : null;
+  return at && at > now ? at.toISOString() : null;
+};
+
 // --- 8.2 The list ----------------------------------------------------------------------------------
 
 export function accountDto(r: Record<string, unknown>): AccountDto {
@@ -209,9 +215,9 @@ export function accountDto(r: Record<string, unknown>): AccountDto {
 }
 
 /** `GET /connections`: each bank with its accounts, status and who added it. Never the token, the Plaid ids or the cursors. */
-export async function listConnections(env: Env): Promise<ConnectionsDto> {
+export async function listConnections(env: Env, now = new Date()): Promise<ConnectionsDto> {
   const [c, a, m, settings] = await Promise.all([
-    env.DB.prepare('SELECT id, institution_name, status, expires_soon, last_synced_at, created_by FROM budget_connections ORDER BY created_at, id').all<Record<string, unknown>>(),
+    env.DB.prepare('SELECT id, institution_name, status, expires_soon, last_synced_at, last_refresh_at, created_by FROM budget_connections ORDER BY created_at, id').all<Record<string, unknown>>(),
     env.DB.prepare('SELECT * FROM budget_accounts WHERE connection_id IS NOT NULL ORDER BY sort, created_at, id').all<Record<string, unknown>>(),
     env.DB.prepare("SELECT id, connection_id FROM budget_link_sessions WHERE status = 'needs_match' AND connection_id IS NOT NULL").all<{ id: string; connection_id: string }>(),
     readBudgetSettings(env),
@@ -220,6 +226,7 @@ export async function listConnections(env: Env): Promise<ConnectionsDto> {
     connections: c.results.map((r) => ({
       id: String(r.id), institutionName: String(r.institution_name), status: r.status as ConnectionsDto['connections'][number]['status'], expiresSoon: r.expires_soon === 1,
       lastSyncedAt: (r.last_synced_at as string | null) ?? null, createdBy: (r.created_by as string | null) ?? null,
+      refreshAvailableAt: refreshAvailableAt(r.last_refresh_at as string | null, now),
       matchLinkId: m.results.find((x) => x.connection_id === r.id)?.id ?? null,
       accounts: a.results.filter((x) => x.connection_id === r.id).map(accountDto),
     })),

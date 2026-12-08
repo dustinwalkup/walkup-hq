@@ -467,8 +467,8 @@ Release 2.
       with the plain message; manual transactions still work.
     - _Requirements: 3.12_
 
-- [ ] 9. Importing transactions _(lane G)_
-  - [ ] 9.1 Apply one page of changes, as pure code (`budget/apply.ts`) _(L)_
+- [x] 9. Importing transactions _(lane G)_
+  - [x] 9.1 Apply one page of changes, as pure code (`budget/apply.ts`) _(L)_
     - Tests first, from the design's "Applying one page" steps 1–7 and the accounting cases:
       - a pending row sorted into one category, into parts and into Not in budget, each posting
         with the same and a different amount, with `removed` and `added` on the same page and
@@ -484,7 +484,7 @@ Release 2.
       - rules apply to new, unsorted rows only;
       - every update carries the version check, so a person's edit wins.
     - _Requirements: 5.4–5.6, 5.8, 5.9, 6.5–6.9, 10.6, 11.2, 11.3; design D9, D10, D19, D20_
-  - [ ] 9.2 Match transfers and card payments, as pure code (`budget/transfers.ts`) _(M)_
+  - [x] 9.2 Match transfers and card payments, as pure code (`budget/transfers.ts`) _(M)_
     - Tests first:
       - a hinted pair within 5 days is matched as "Card payment" or "Transfer";
       - money arriving on a credit card counts as a hint;
@@ -494,7 +494,7 @@ Release 2.
       - `excluded` is set only for a matched pair;
       - no category total changes because of a match.
     - _Requirements: 12.1–12.4, 12.7, 12.8; design D11_
-  - [ ] 9.3 Run one import page per scheduled run (`budget/sync.ts`) _(L)_
+  - [x] 9.3 Run one import page per scheduled run (`budget/sync.ts`) _(L)_
     - Tests first, with fixtures:
       - claim one due connection (a second claim at the same time gets nothing);
       - read the context in one batch;
@@ -506,7 +506,7 @@ Release 2.
     - A CPU benchmark test for one page of 50 under Node, with a limit that stands in for
       Workers' 10 ms.
     - _Requirements: 5.1, 5.4, 5.10, 5.11, 19.1, 19.2; design D7, D9, Risk 1, Risk 4_
-  - [ ] 9.4 Track connection health _(M)_
+  - [x] 9.4 Track connection health _(M)_
     - Tests first, for each arrow in the status diagram:
       - errors that need the grown-up → "Needs you to sign in again";
       - gone → "Bank access removed";
@@ -514,11 +514,11 @@ Release 2.
       - the next success → back to up to date;
       - `PENDING_DISCONNECT` shows Reconnect.
     - _Requirements: 4.1, 4.2, 4.4, 19.6_
-  - [ ] 9.5 Add "Refresh" _(S)_
+  - [x] 9.5 Add "Refresh" _(S)_
     - Tests first: runs one page now; once per connection every 15 minutes; says when it last
       checked; rate-limited.
     - _Requirements: 5.3, 18.6_
-  - [ ] 9.6 Receive Plaid webhooks safely _(M)_
+  - [x] 9.6 Receive Plaid webhooks safely _(M)_
     - Tests first, with JWTs signed by a test P-256 key:
       - a valid one only marks the connection due or updates its status;
       - a bad signature, a wrong body hash, an `iat` older than 5 minutes or an `alg` other
@@ -528,11 +528,11 @@ Release 2.
       - rate-limited.
     - `auth.ts`: add the webhook path to `PUBLIC_PATH`.
     - _Requirements: 5.2, 18.5, 18.6_
-  - [ ] 9.7 Undo a match, and count savings transfers when chosen _(S)_
+  - [x] 9.7 Undo a match, and count savings transfers when chosen _(S)_
     - Tests first: `POST /transactions/{id}/unlink` returns both sides to Uncategorized; a
       transfer into savings can be put in a spending category and then counts.
     - _Requirements: 12.5, 12.6_
-  - [ ] 9.8 Disconnect a bank _(M)_
+  - [x] 9.8 Disconnect a bank _(M)_
     - Tests first:
       - the token is wiped and importing stops;
       - transactions stay as "disconnected" unless deleting them was chosen;

@@ -1,10 +1,11 @@
 // The Budget schedule (design D5): the second cron (`*/2 * * * *`) on Workers, a 60 s interval on Node.
 // Both call `budgetTick`, which does nothing while Budget is off or Plaid has no keys (R1.4, R3.12), so a
 // family that doesn't use Budget pays one settings read every 2 minutes and nothing else.
-// Task 9.3's `runBudgetSync` plugs in at `runDue` below: it picks one due connection and applies one page.
+// `runBudgetSync` (sync.ts) picks one due connection and applies one page.
 import type { Env } from '../env.ts';
 import { readFeatures } from '../routes/settings.ts';
 import { plaidConfigured } from './plaid.ts';
+import { runBudgetSync } from './sync.ts';
 
 /** The Cloudflare cron that wakes the importer (wrangler.toml lists it next to Kinwall's own). */
 export const BUDGET_CRON = '*/2 * * * *';
@@ -16,8 +17,8 @@ export const cronTarget = (cron: string | undefined | null): 'budget' | 'main' =
 
 export type SyncRunner = (env: Env, now: Date) => Promise<void>;
 
-/** Task 9.3 replaces this with `runBudgetSync` from `./sync.ts` (one due connection, one page). */
-const runDue: SyncRunner = async () => {};
+/** One due connection, one page (sync.ts). */
+const runDue: SyncRunner = async (env, now) => { await runBudgetSync(env, now); };
 
 /** Runs the importer once. Returns whether it ran. `run` is for tests. */
 export async function budgetTick(env: Env, now: Date = new Date(), run: SyncRunner = runDue): Promise<boolean> {
