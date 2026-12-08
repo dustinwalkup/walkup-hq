@@ -25,7 +25,7 @@ export function PictureSheet({ member, onClose, withEmoji = false }: { member: M
   const { settings, reloadCore, toast } = useApp()
   const f = settings.features
   const modes: { key: Mode; label: string }[] = [
-    ...(withEmoji ? [{ key: 'emoji' as const, label: t('Emoji') }] : []),
+    ...(withEmoji ? [{ key: 'emoji' as const, label: t('Emoji or initial') }] : []),
     ...(f.photos ? [{ key: 'photos' as const, label: t('From family photos') }] : []),
     ...(f.photos || f.paint ? [{ key: 'drawings' as const, label: t('From drawings') }] : []),
     { key: 'upload', label: t('Take or upload a photo') },
@@ -74,7 +74,7 @@ export function PictureSheet({ member, onClose, withEmoji = false }: { member: M
         <Choose hideLabel label={t('Picture')} id="picture-mode" value={mode} onChange={next => setMode(next as Mode)} sheet
           options={modes.map(m => ({ value: m.key, label: m.label }))} />
       </div>
-      {mode === 'emoji' && <AvatarPicker value={avatar} onChange={setAvatar} />}
+      {mode === 'emoji' && <AvatarPicker value={avatar} onChange={setAvatar} name={member.name} color={member.color} />}
       {(mode === 'photos' || mode === 'drawings') && <Album drawings={mode === 'drawings'} onPick={setSource} />}
       {mode === 'upload' && <Upload onPick={setSource} />}
       {mode !== 'emoji' && <p className="field-hint">{t("Shows wherever {name}'s avatar does, in a ring of their color.", { name: member.name })}</p>}

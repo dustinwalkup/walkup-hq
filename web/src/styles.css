@@ -1064,6 +1064,8 @@ button.month-cell .month-daynum { flex: none; }
 .emoji-swatch-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .emoji-swatch { width: 44px; height: 44px; border-radius: 12px; background: var(--bg-alt); border: 2px solid var(--border); font-size: 1.375rem; display: flex; align-items: center; justify-content: center; }
 .emoji-swatch.active { border-color: var(--accent-strong); background: color-mix(in srgb, var(--accent) 22%, var(--bg-alt)); }
+.avatar-initials { display: grid; gap: 6px; margin-top: 10px; }
+.avatar-initial { font-size: 1.125rem; font-weight: 700; }
 
 /* ---------- Chores ---------- */
 /* The whole view scrolls as one (header, approvals, leaderboard and columns), with only the day

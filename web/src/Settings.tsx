@@ -2181,7 +2181,7 @@ function MemberEditSheet({ member, canDelete, onClose, onSaved, toast }: { membe
         </div>
         <ColorClashHint color={color} memberId={member?.id ?? null} onPick={setColor} />
       </div>
-      <AvatarPicker value={avatar} onChange={setAvatar} />
+      <AvatarPicker value={avatar} onChange={setAvatar} name={name} color={color} />
       {live && (
         <div className="field">
           <label>{t('Picture')}</label>

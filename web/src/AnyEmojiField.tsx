@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
-import { isSingleEmoji, lastGrapheme } from './emoji.ts'
+import { initialsOf, isSingleEmoji, lastGrapheme } from './emoji.ts'
+import { inkFor } from './color.ts'
 import { MEMBER_EMOJI } from './types.ts'
 import { t } from './i18n.ts'
 
@@ -47,15 +48,28 @@ export function AnyEmojiField({ value, onChange, allowInitials }: { value: strin
   )
 }
 
-/** A member's avatar: the curated emoji grid plus any emoji or a 1-2 letter initial. Member edit
- * (Settings) and a kid's own profile share it. */
-export function AvatarPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** A member's avatar: the curated emoji grid, their initials (from `name`, on their `color`), plus
+ * any emoji or a 1-2 letter initial. Member edit (Settings) and a profile's picture sheet share it. */
+export function AvatarPicker({ value, onChange, name = '', color }: { value: string; onChange: (v: string) => void; name?: string; color?: string }) {
+  const initials = initialsOf(name)
+  const initialsId = useId()
   return (
     <div className="field">
       <label>{t('Avatar')}</label>
       <div className="emoji-swatch-row">
         {MEMBER_EMOJI.map(e => <button key={e} className={`emoji-swatch ${value === e ? 'active' : ''}`} aria-pressed={value === e} onClick={() => onChange(e)}>{e}</button>)}
       </div>
+      {initials.length > 0 && (
+        <div className="avatar-initials" role="group" aria-labelledby={initialsId}>
+          <span className="settings-row-sub" id={initialsId}>{t('Or their initial')}</span>
+          <div className="emoji-swatch-row">
+            {initials.map(i => (
+              <button key={i} className={`emoji-swatch avatar-initial ${value === i ? 'active' : ''}`} aria-pressed={value === i} onClick={() => onChange(i)}
+                style={color ? { background: color, color: inkFor(color) } : undefined}>{i}</button>
+            ))}
+          </div>
+        </div>
+      )}
       <AnyEmojiField value={value} onChange={onChange} allowInitials />
     </div>
   )

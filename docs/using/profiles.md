@@ -17,7 +17,7 @@ Everyone in the family can see everyone's profile, on every device. An idle wall
 
 Instead of an emoji, a person can have a picture: a family photo, one of their Paint drawings, or a photo taken just now. Tap the avatar at the top of their profile (it has a ✏️) and pick from **Picture**:
 
-* **Emoji**: an emoji or a 1–2 letter initial, as before. Saving it takes the picture away.
+* **Emoji or initial**: an emoji, or their initial in a circle of their color. Under the emoji row, **Or their initial** offers the first letter of their name, and for a name of two or more words the first and last initials too (Alex Rivera: **A** or **AR**). You can also type any 1–2 letters. Saving it takes the picture away.
 * **From family photos**: any picture in [Photos](photos.md).
 * **From drawings**: drawings made in [Paint](activities.md) on this device, and drawings saved to the family photos.
 * **Take or upload a photo**: **Take a photo** (on phones and tablets) or **Choose a photo**.

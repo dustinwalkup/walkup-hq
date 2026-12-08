@@ -17,6 +17,15 @@ export function isValidAvatar(input: string): boolean {
   return isSingleEmoji(input) || /^[A-Za-z]{1,2}$/.test(input)
 }
 
+/** The initials a member's avatar can be, from their name: the first letter, and with two or more
+ * words the first and last words' letters too ("Alex Rivera" → A, AR). Words that don't start
+ * with an A–Z letter are skipped, since isValidAvatar allows only those. */
+export function initialsOf(name: string): string[] {
+  const letters = name.trim().split(/\s+/).map(w => w[0]?.toUpperCase() ?? '').filter(c => /^[A-Z]$/.test(c))
+  if (!letters.length) return []
+  return letters.length > 1 ? [letters[0], letters[0] + letters[letters.length - 1]] : [letters[0]]
+}
+
 /** Last grapheme cluster of `input` - used so an "any emoji" text field acts as replace-on-type
  * (tapping the emoji keyboard after existing text keeps only the newest character typed). */
 export function lastGrapheme(input: string): string {
