@@ -233,6 +233,34 @@ test('TX-09 move a row one month back or forward; two months is refused; start m
   assert.equal((await patch(alex, id, { version: 4, budgetMonth: '2026-11' })).status, 400, 'before the start month');
 });
 
+test('MA-15 a row moved to the next month counts there only: spent, income received, group totals, To sort and the pending line, in both months', async () => {
+  const { alex, cat, s } = await ready();
+  const group = (view: any, categoryId: string) => view.groups.find((g: any) => g.categories.some((c: any) => c.id === categoryId));
+  const bought = await txn(s, { amountCents: 4000, date: '2026-12-31', splits: [{ categoryId: cat('Groceries'), amountCents: 4000 }] });
+  const paid = await txn(s, { amountCents: -90000, date: '2026-12-30', splits: [{ categoryId: cat('Paycheck 1'), amountCents: -90000 }] });
+  const open = await txn(s, { amountCents: 700, date: '2026-12-29' });
+  const holding = await txn(s, { amountCents: 2500, date: '2026-12-31', pending: true, splits: [{ categoryId: cat('Groceries'), amountCents: 2500 }] });
+  const dec = await month(alex, MONTH);
+  assert.deepEqual([spent(dec, cat('Groceries')), dec.incomeReceivedCents, dec.toSort, dec.pendingCents], [4000, 90000, { count: 1, cents: 700 }, 2500]);
+  const groceryGroup = group(dec, cat('Groceries')).spentCents;
+
+  for (const [id, over] of [[bought, {}], [paid, {}], [open, {}], [holding, {}]] as const) {
+    const moved = await patch(alex, id, { version: 1, budgetMonth: '2027-01', ...over });
+    assert.deepEqual([moved.status, moved.json.budgetMonth, moved.json.date], [200, '2027-01', moved.json.date], JSON.stringify(moved.json));
+  }
+  const gone = await month(alex, MONTH);
+  assert.deepEqual([spent(gone, cat('Groceries')), gone.incomeReceivedCents, gone.toSort, gone.pendingCents, group(gone, cat('Groceries')).spentCents], [0, 0, { count: 0, cents: 0 }, 0, 0], 'nothing is left in the month it came from');
+  const jan = await month(alex, '2027-01');
+  assert.deepEqual([spent(jan, cat('Groceries')), jan.incomeReceivedCents, jan.toSort, jan.pendingCents, group(jan, cat('Groceries')).spentCents], [4000, 90000, { count: 1, cents: 700 }, 2500, groceryGroup], 'and all of it counts there');
+  const rows = (await alex('/api/budget/transactions?month=2027-01')).json.transactions as any[];
+  assert.equal(rows.length, 4);
+  assert.equal((await alex(`/api/budget/transactions?month=${MONTH}`)).json.transactions.length, 0, 'the list agrees');
+  // Moving it back puts everything where it was.
+  assert.equal((await patch(alex, bought, { version: 2, budgetMonth: MONTH })).json.budgetMonth, MONTH);
+  assert.equal(spent(await month(alex, MONTH), cat('Groceries')), 4000);
+  assert.equal(spent(await month(alex, '2027-01'), cat('Groceries')), 0);
+});
+
 test('a moved month follows the authorized date, not the posting date', async () => {
   const { alex, s } = await ready();
   const id = await txn(s, { amountCents: 1000, date: '2026-12-01', authorizedDate: '2026-11-30' });
