@@ -29,6 +29,14 @@ export const LuggageIcon = (p: P) => (
 export const WrenchIcon = (p: P) => (
   <svg {...base(p)}><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z" /></svg>
 )
+// Budget: a wallet (Lucide, ISC license, lucide.dev).
+export const WalletIcon = (p: P) => (
+  <svg {...base(p)}><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></svg>
+)
+// Budget on a shared screen that is still locked: the wallet with a padlock.
+export const WalletLockedIcon = (p: P) => (
+  <svg {...base(p)}><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v2" /><path d="M3 5v14a2 2 0 0 0 2 2h8" /><rect x="15" y="14" width="7" height="7" rx="1.5" /><path d="M16.5 14v-1.5a2 2 0 0 1 4 0V14" /></svg>
+)
 export const SchoolIcon = (p: P) => (
   // graduation-cap from Lucide (ISC license, lucide.dev)
   <svg {...base(p)}><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" /><path d="M22 10v6" /><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" /></svg>

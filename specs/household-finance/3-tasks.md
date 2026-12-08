@@ -316,7 +316,7 @@ Release 2.
     - _Requirements: 17.1–17.3, 17.5, 17.6_
 
 - [ ] 6. The Budget screen _(lane E; built on the mock first)_
-  - [ ] 6.1 Add the API module and the demo mock _(M)_
+  - [x] 6.1 Add the API module and the demo mock _(M)_
     - `budget-api.ts` calls through `req` (exported from `api.ts` as `request`), adds
       `X-Budget-Session`, and turns 409 and 401 `locked` into typed errors.
     - `mock-budget.ts` holds demo data for "Our Family" (Alex, Sam, Maya, Leo), covering
@@ -324,7 +324,7 @@ Release 2.
       `api.ts` mock.
     - Tests first: the `CACHEABLE` pattern doesn't match `api/budget`; the error mapping.
     - _Requirements: 17.4, 21.3, 2.9, 2A.8_
-  - [ ] 6.2 Add navigation, the lazy screen and the access hint _(M)_
+  - [x] 6.2 Add navigation, the lazy screen and the access hint _(M)_
     - `App.tsx`: nav item, lazy loader, route, `featureRedirect`. `icons.tsx`: a wallet icon and
       a lock icon if missing. Add Budget to `screen-loading.test.ts`.
     - `budgetAccessHint()` in `budget.ts`, tests first:
@@ -334,14 +334,14 @@ Release 2.
       - a full-access sign-in with no owner → the hint "Set whose device this is to open Budget
         directly", with a link to that setting.
     - _Requirements: 1.2, 1.3, 1.5, 2A.1, 2.2, 20.7; design D4_
-  - [ ] 6.3 Add the lock screen and the in-memory session _(M)_
+  - [x] 6.3 Add the lock screen and the in-memory session _(M)_
     - `budget-session.ts`: the token lives in a module variable only; a 5-minute idle timer on
       taps and keys; a 30-minute cap; ends on `SAVER_START_EVENT`, the Night screen, leaving
       the screen or the page being hidden for 5 minutes. Tests for the timers with a fake clock.
     - `BudgetLock.tsx`: PIN pad (44px keys), a passkey button, the wait message, "Lock now". A
       401 `locked` clears every amount from the screen at once.
     - _Requirements: 2A.2, 2A.5, 2A.7, 2A.8, 20.2_
-  - [ ] 6.4 Add the Plan tab _(L)_
+  - [x] 6.4 Add the Plan tab _(L)_
     - `BudgetPlan.tsx`: month switcher; "Left to budget" banner with its three states in words;
       groups with planned, spent and remaining and a progress bar; "[amount] over" and
       "[amount] back"; the "$40.00 pending" line; income planned vs received; the "To sort: n"
@@ -349,7 +349,7 @@ Release 2.
     - "Left to budget" updates as a plan changes, using `budget-math.ts`.
     - Check by eye at every size, in light and dark.
     - _Requirements: 8.1–8.6, 9.1–9.6, 6.3, 13.3, 20.1, 20.6_
-  - [ ] 6.5 Add the Transactions tab, the sort sheet and adding by hand _(L)_
+  - [x] 6.5 Add the Transactions tab, the sort sheet and adding by hand _(L)_
     - `BudgetTransactions.tsx`: list, filters, search, "Pending", "Needs review", "Added by
       hand" and "Added by [name]" labels in words.
     - `BudgetSortSheet.tsx`:
@@ -366,19 +366,19 @@ Release 2.
       `Delete “[description]”?`.
     - Tests for `budget.ts` helpers: recent categories, labels.
     - _Requirements: 10.1–10.8, 6.1, 6.4, 6.7, 12.4, 14.1–14.2, 2.9, 2.10, 20.3_
-  - [ ] 6.6 Add the category and rule editors _(M)_
+  - [x] 6.6 Add the category and rule editors _(M)_
     - `BudgetCategories.tsx`: starter setup choice, groups, reorder, move, emoji, archive and
       delete (dialog `Delete “[name]”?`).
     - `BudgetRules.tsx`: list with hit counts, an editor sheet, reorder, "Will change n
       transactions" before applying, and rules that need a new category.
     - _Requirements: 7.1–7.6, 11.1, 11.4–11.6_
-  - [ ] 6.7 Add the Budget section in Settings _(S)_
+  - [x] 6.7 Add the Budget section in Settings _(S)_
     - `BudgetSettingsSection.tsx`, imported into `Settings.tsx` with one line, the way
       `CommunityCalendars` is: the start month, and the Budget PIN (shown only on a grown-up's
       own device).
     - Docs: `docs/settings/`.
     - _Requirements: 7.7, 2A.3_
-  - [ ] 6.8 Refresh live from the other grown-up's changes _(S)_
+  - [x] 6.8 Refresh live from the other grown-up's changes _(S)_
     - Poll `/rev` every 20 s while the screen is open and reload the open tab when it changes.
       Stop when the screen is closed or locked. Test the polling logic with a fake clock.
     - _Requirements: 2.8; design D14_

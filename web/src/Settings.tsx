@@ -59,6 +59,7 @@ import { Face } from './Face'
 import { PictureSheet } from './MemberPicture.tsx'
 import { EVENT_LENGTHS } from './eventEnd.ts'
 import { CommunityCalendars } from './Outings.tsx'
+import BudgetSettingsSection from './BudgetSettingsSection.tsx'
 import { TaskAppsRows } from './TaskApps.tsx'
 import { appName } from './taskSync.ts'
 import { intlLocale, lang, languageName, LANGUAGES, pickLang, t, tc, tn, type Lang, msg, tm } from './i18n.ts'
@@ -227,6 +228,7 @@ export default function SettingsView() {
               {!isDisplay && settings.features.lists && <ShoppingSettingsSection settings={settings} onSaved={reloadCore} toast={toast} />}
               {/* Community calendars are a parent's to manage (routes/outing-feeds.ts refuses walls and kids' devices). */}
               {!isDisplay && settings.features.outings !== false && <Section id="outings" title={t('Outings')}><CommunityCalendars /></Section>}
+              {!isDisplay && settings.features.budget && <Section id="budget" title={t('Budget')}><BudgetSettingsSection /></Section>}
             </>}
             {k === 'calendars' && <>
               <CalendarsSection openAccountId={openAccountId} onOpenedAccount={() => setOpenAccountId(null)} toast={toast} />

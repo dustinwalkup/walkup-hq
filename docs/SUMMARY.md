@@ -39,6 +39,7 @@
   * [Home upkeep](using/upkeep.md)
   * [Trips](using/trips.md)
   * [School](using/school.md)
+  * [Budget](using/budget.md)
   * [Trackers](using/trackers.md)
   * [Activities (Paint)](using/activities.md)
 * [Add to Kinwall from your phone](using/share-to-kinwall.md)

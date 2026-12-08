@@ -1,0 +1,117 @@
+# Budget
+
+A shared, zero-based monthly budget for the grown-ups: give every dollar of income a job, sort what
+you spend, and see what's left in each category. It is off until you turn it on in
+**Settings → General → Features**. Budget is only for grown-ups. Kids' devices never show it, and
+nothing from it reaches the Board, the Newscast, Insights, profiles, notifications, webhooks or
+connected apps.
+
+This page covers planning, sorting, rules and opening Budget on a shared screen. The demo has
+Budget on, with sample numbers for the demo family.
+
+## Who can open it
+
+* **A grown-up's own device** (a full-access sign-in set to that grown-up under **Whose device is
+  this?**) opens Budget directly.
+* **A shared screen** (the kitchen wall, a family computer, a sign-in set to "shared") shows
+  **Locked budget** in the menu. A grown-up opens it with their passkey or the Budget PIN. See
+  [Budget on shared screens](sign-in-and-security.md#budget-on-shared-screens).
+* **A full-access sign-in that belongs to nobody** also asks for the grown-up sign-in, and says
+  "Set whose device this is to open Budget directly".
+* **Kids' devices and everyday-access devices** have no Budget entry.
+
+Both grown-ups have full, equal access. When one of you changes something, the other's open Budget
+screen updates within about 20 seconds. If you both change the same thing, the second save is
+refused with "[name] changed this since you opened it", and the sheet shows the current version
+with what you typed still in it.
+
+## Set up
+
+The first time Budget opens, choose **Use the starter list** (Income, Giving, Saving, Housing,
+Transportation, Food, Personal, Lifestyle, Health, Insurance and Debt, with their usual
+categories) or **Start empty**. Everything can be changed later with **Edit categories** on the
+Plan tab.
+
+In **Edit categories** you can add, rename, reorder (the arrow buttons), move to another group,
+give an emoji, and remove groups and categories.
+
+* A group that holds money coming in is an income group. Budget always keeps at least one.
+* Removing a category asks `Delete “Name”?`. A category that has transactions or a plan is
+  **archived** instead: it disappears from new months and from pickers, and stays in the months
+  where it was used. **Bring back** restores it.
+* Two active categories in one group can't share a name.
+
+## Plan the month
+
+The **Plan** tab shows one month at a time, from the start month forward (and one month ahead).
+
+1. A month with no plan yet offers **Copy last month's plan** or **Start from zero**.
+2. Tap a category to set what you plan for it. **Left to budget** updates at once. It reads
+   "$250 left to budget", "$12.50 over budget" or "Every dollar has a job".
+3. Each group lists its categories with a progress bar and the words "$40 left", "$12 over" or
+   "$8 back" (when refunds made spending go below zero). Group rows add up planned, spent and left.
+4. Income shows planned next to received so far.
+
+Pending charges never count. They show only as information ("$40 pending"), beside the category
+and for the month. A charge counts when it posts, for the amount it posted at.
+
+You can change past months' plans and sorting to fix a mistake.
+
+## Sort transactions
+
+The Plan tab shows **To sort: n** and **Needs review: n**. Tap one to start. The **Transactions**
+tab lists the month newest first, with these filters: All, To sort, Needs review, Pending and Not
+in budget, plus a category filter and a search of names and notes. Pending rows say **Pending**.
+Rows you added say **Added by hand** (or **Added by** the grown-up's name).
+
+Tap a transaction to sort it:
+
+* **One tap** on one of the five categories you used most recently, or pick any category from the
+  list. That's two taps from the list to done. Afterwards a button offers **Always put [merchant]
+  in [category]**, which makes a rule.
+* **Split between categories** to share one purchase. The parts have to add up exactly; the sheet
+  shows the difference as you type.
+* **Not in budget** leaves it out of every total. **Back to To sort** undoes any choice.
+* **A row that needs review**: a split purchase posted for a different amount. Its parts stay, and
+  the sheet says, for example, "Posted at $52.30, not $48. $4.30 isn't in a category yet." Tap
+  **Add $4.30 to Groceries** (one chip for each part) to fix it.
+* **Looks like a transfer or card payment**: Budget leaves these for you to decide; **Not in
+  budget** is the first choice.
+* A **note** of up to 500 characters, and **Counts in** to move one purchase to the month before or
+  after.
+
+Money you put into a spending category as a refund reduces what you spent there. Money out can't go
+into an income category.
+
+### Add by hand
+
+**Add by hand** records cash or anything not on a bank statement: what it was, the amount, money
+in or out, the date, an optional category and a note. To remove one, open it and choose **Delete
+this purchase** (it asks first). A transaction that came from a bank can't be deleted; mark it Not
+in budget instead.
+
+## Rules
+
+The **Rules** tab holds merchant rules: "Merchant is Corner Market → Groceries", or "Description
+contains Transfer → Not in budget". Capital letters don't matter. The first matching rule in the
+list wins; use the arrows to reorder. A rule never changes something you sorted yourself.
+
+Saving a rule says how many transactions it will change (the ones still to sort and the ones this
+rule sorted before) and asks before applying. Each rule shows how many transactions it has sorted
+and when it last did. A rule whose category was archived turns off and shows **Needs a new
+category**.
+
+## Settings
+
+**Settings → Family → Budget** (a grown-up's own device only):
+
+* **Budget starts in**: the first month shown. It starts as the month you turned Budget on, and can
+  be one month earlier.
+* **Budget PIN**: a PIN of 6 to 12 digits for opening Budget on shared screens. Set, change or
+  remove it only on your own device.
+
+## Your data
+
+Budget keeps what you enter in its own tables. Names, notes and rule text are encrypted at rest.
+See [Privacy](../your-data/privacy.md). Nothing from Budget is stored for offline use in the
+browser, and a shared screen's Budget session lives only in memory.

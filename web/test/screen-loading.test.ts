@@ -28,7 +28,7 @@ function eagerModules(entry: string, seen = new Set<string>()): Set<string> {
 test('secondary screens stay out of the eager startup graph', () => {
   const src = fileURLToPath(new URL('../src/', import.meta.url))
   const eager = eagerModules(resolve(src, 'App.tsx'))
-  for (const screen of ['Settings', 'Activities', 'Setup', 'Authorize', 'Meals', 'Lists', 'Rewards', 'Profile', 'Journal', 'Insights', 'Medications', 'RoutineMode']) {
+  for (const screen of ['Settings', 'Activities', 'Setup', 'Authorize', 'Meals', 'Lists', 'Rewards', 'Profile', 'Journal', 'Insights', 'Medications', 'RoutineMode', 'Budget']) {
     assert.ok(!eager.has(resolve(src, screen + '.tsx')), `${screen} loads before it is opened`)
   }
 })

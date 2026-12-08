@@ -8,9 +8,10 @@ import { encode } from 'uqr'
 import { api, checkKey, clearKey, getKey, onSynced, setAdminKey, setKey, useOffline, usePoll, useSaveState, verifyAdminKey, ApiError, MOCK } from './api.ts'
 import { dayStartDue } from './medications.ts'
 import { AppContext, useApp, type ToastAction } from './AppContext.tsx'
-import type { Category, Member, Settings } from './types.ts'
+import type { Category, Member, Me, Settings } from './types.ts'
 import { rewardsOn, trackerKinds } from './types.ts'
-import { BookIcon, CalendarIcon, MoreIcon, BrushIcon, HomeIcon, ChoreIcon, CloudOffIcon, GiftIcon, ListIcon, MealIcon, MoonIcon, PersonIcon, SettingsIcon, TicketIcon, WrenchIcon, SchoolIcon, LuggageIcon } from './icons.tsx'
+import { BookIcon, CalendarIcon, MoreIcon, BrushIcon, HomeIcon, ChoreIcon, CloudOffIcon, GiftIcon, ListIcon, MealIcon, MoonIcon, PersonIcon, SettingsIcon, TicketIcon, WrenchIcon, SchoolIcon, LuggageIcon, WalletIcon, WalletLockedIcon } from './icons.tsx'
+import { budgetAccessHint, type BudgetNav } from './budget.ts'
 import CalendarView from './Calendar.tsx'
 import Chores from './Chores.tsx'
 import Contacts from './Contacts.tsx'
@@ -77,10 +78,12 @@ const screenLoaders = {
   Insights: () => import('./Insights.tsx'),
   Medications: () => import('./Medications.tsx'),
   Trips: () => import('./Trips.tsx'),
+  Budget: () => import('./Budget.tsx'),
   Away: () => import('./Away.tsx'),
 }
 const RoutineMode = lazy(screenLoaders.RoutineMode)
 const Trips = lazy(screenLoaders.Trips)
+const Budget = lazy(screenLoaders.Budget)
 const Away = lazy(screenLoaders.Away)
 const Lists = lazy(screenLoaders.Lists)
 const Meals = lazy(screenLoaders.Meals)
@@ -107,6 +110,7 @@ const NAV_ITEMS = [
   { key: 'upkeep', href: '#/upkeep', label: msg('Upkeep'), Icon: WrenchIcon },
   { key: 'trips', href: '#/trips', label: msg('Trips'), Icon: LuggageIcon },
   { key: 'school', href: '#/school', label: msg('School'), Icon: SchoolIcon },
+  { key: 'budget', href: '#/budget', label: msg('Budget'), Icon: WalletIcon },
   { key: 'trackers', href: '#/trackers', label: msg('Trackers'), Icon: BookIcon },
   { key: 'activities', href: '#/activities', label: msg('Activities'), Icon: BrushIcon },
   // After the everyday views, so a phone's bottom bar keeps its four and Rewards sits under More.
@@ -124,8 +128,10 @@ type NavItem = { key: string; href: string; label: string; Icon: (p: object) => 
  * and points. A display with Lock view loses Home or Calendar (calendarViews.ts lockedOut). A
  * member's own device gets "Me" (their profile): after Chores on a kid's device (`kid`), so it stays
  * on a phone's bottom bar, after Lists on a grown-up's (meSlot), and "Journal" while check-ins are on. */
-function navItems(s: Settings, me?: Member | null, plugins = false, lock?: LockedView, kid = false): NavItem[] {
-  const items: NavItem[] = NAV_ITEMS.filter(i => !lockedOut(i.key, lock)).filter(i => i.key === 'chores' ? s.features.chores : i.key === 'rewards' ? rewardsOn(s) : i.key === 'lists' ? s.features.lists : i.key === 'contacts' ? s.features.contacts : i.key === 'meals' ? s.features.meals : i.key === 'outings' ? s.features.outings !== false : i.key === 'upkeep' ? s.features.upkeep !== false : i.key === 'trips' ? !!s.features.trips : i.key === 'school' ? !!s.features.school : i.key === 'trackers' ? trackerKinds(s).length > 0 : i.key === 'activities' ? shownActivities(s).length > 0 || plugins : true)
+function navItems(s: Settings, me?: Member | null, plugins = false, lock?: LockedView, kid = false, budget: BudgetNav | null = null): NavItem[] {
+  const items: NavItem[] = NAV_ITEMS.filter(i => !lockedOut(i.key, lock)).filter(i => i.key === 'chores' ? s.features.chores : i.key === 'rewards' ? rewardsOn(s) : i.key === 'lists' ? s.features.lists : i.key === 'contacts' ? s.features.contacts : i.key === 'meals' ? s.features.meals : i.key === 'outings' ? s.features.outings !== false : i.key === 'upkeep' ? s.features.upkeep !== false : i.key === 'trips' ? !!s.features.trips : i.key === 'school' ? !!s.features.school : i.key === 'budget' ? !!s.features.budget && (budget === 'open' || budget === 'locked') : i.key === 'trackers' ? trackerKinds(s).length > 0 : i.key === 'activities' ? shownActivities(s).length > 0 || plugins : true)
+  // A shared screen shows Budget with a padlock and the word "Locked" until a grown-up signs in (budget.ts budgetAccessHint).
+  if (budget === 'locked') { const at = items.findIndex(i => i.key === 'budget'); if (at >= 0) items[at] = { ...items[at], label: msg('Locked budget'), Icon: WalletLockedIcon } }
   if (me) items.splice(meSlot(items.map(i => i.key), kid), 0, { key: 'profile', href: `#/profile/${me.id}`, label: msg('Me'), Icon: () => me.picture ? <Face m={me} className="nav-me nav-me-pic" aria-hidden="true" /> : <span className="nav-me" aria-hidden="true">{me.avatar || me.name[0]}</span> })
   // Their journal, just before Settings: on a phone it sits under More, so the everyday tabs keep their place.
   if (me && s.features.checkIns) items.splice(items.findIndex(i => i.key === 'settings'), 0, { key: 'journal', href: `#/journal/${me.id}`, label: msg('Journal'), Icon: () => <span className="nav-me" aria-hidden="true">📓</span> })
@@ -135,11 +141,12 @@ function navItems(s: Settings, me?: Member | null, plugins = false, lock?: Locke
 /** Where to send a link to a screen whose feature is off (a bookmark, a push, an old tab), or one
  * that moved, or one a locked display can't show (`lock`), or null. `plugins`: an added activity is
  * on (null while that's not known yet). */
-function featureRedirect(s: Settings, section: string, sub: string | undefined, plugins: boolean | null = null, lock?: LockedView): string | null {
+function featureRedirect(s: Settings, section: string, sub: string | undefined, plugins: boolean | null = null, lock?: LockedView, budget: BudgetNav | null = null): string | null {
   const rest = restingHash(lock)
   if (lockedOut(section, lock)) return rest
   if (section === 'activities' && sub === 'rewards') return '#/rewards' // rewards used to be an activity
   if (section === 'medications' && !s.medications) return rest
+  if (section === 'budget' && (!s.features.budget || budget === 'hidden')) return rest // budget null: /api/me not answered yet
   if ((section === 'journal' || section === 'insights') && !s.features.checkIns) return rest
   if (section === 'activities' && sub === 'plugin') return null // an activity chore's play link works whatever else is on
   if (section === 'chores' || section === 'rewards' || section === 'lists' || section === 'contacts' || section === 'meals' || section === 'outings' || section === 'upkeep' || section === 'trips' || section === 'school' || section === 'trackers' || section === 'activities') {
@@ -1218,6 +1225,7 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null)
   const [owner, setOwner] = useState<string | null>(null) // who an admin says this device belongs to (GET /api/me)
   const [ownerLocks, setOwnerLocks] = useState(false) // ...and whether that locks the family filter (a kid's device, unless a parent lets them see the whole family)
+  const [meInfo, setMeInfo] = useState<Me | null>(null) // who this sign-in is (GET /api/me), for Budget's nav entry
   const [parentDevice, setParentDevice] = useState(false) // until /api/me says otherwise, act as a device
   const [toApprove, setToApprove] = useState(0) // chores and rewards waiting for a parent's OK (parent devices)
   const [rewardRequests, setRewardRequests] = useState(0) // ...of which rewards
@@ -1264,7 +1272,7 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
       const settings = s.timezone ? s : await api.adoptTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone).catch(() => s)
       setSettings(settings)
       setCategories(cats)
-      if (me) { setOwner(me.owner ?? null); setOwnerLocks(!!me.locked); setParentDevice(me.scope === 'admin') }
+      if (me) { setMeInfo(me); setOwner(me.owner ?? null); setOwnerLocks(!!me.locked); setParentDevice(me.scope === 'admin') }
       setCoreLoadError(false)
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) { clearKey('rejected'); setRejected(true); setHasKey(false); return }
@@ -1432,7 +1440,9 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
     if (!hasKey || builtInActivities) return
     api.getPlugins().then(l => setPluginsOn(l.some(p => p.enabled))).catch(() => { /* keep what we knew */ })
   }, [hasKey, builtInActivities, pollTick, manualTick])
-  const redirect = settings && featureRedirect(settings, section, sub, pluginsOn, lockView)
+  // The demo's default device has no owner; let it be Alex's, so the demo opens Budget directly.
+  const budgetNav = meInfo && membersLoaded ? budgetAccessHint(MOCK && meInfo.scope === 'admin' && !meInfo.owner ? { ...meInfo, owner: 'm1' } : meInfo, members).nav : null
+  const redirect = settings && featureRedirect(settings, section, sub, pluginsOn, lockView, budgetNav)
   useEffect(() => { if (redirect) location.replace(redirect) }, [redirect])
   const tabLabel = tm(section === 'routine' ? msg('Free time') : section === 'profile' ? msg('Profile') : section === 'journal' ? msg('Journal') : section === 'insights' ? msg('Insights') : section === 'medications' ? msg('Medicines') : section === 'away' ? msg('Away days') : section === 'activities' && sub === 'paint' ? msg('Paint') : section === 'activities' && sub === 'stickers' ? msg('Sticker book') : section === 'activities' && sub === 'photos' ? msg('Photos') : NAV_ITEMS.find(i => i.key === section)?.label ?? msg('Home'))
   const inApp = hasKey && !!settings && !wizardActive && (section === 'routine' || section === 'profile' || section === 'journal' || section === 'insights' || section === 'medications' || section === 'away' || NAV_ITEMS.some(i => i.key === section))
@@ -1483,7 +1493,7 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
     )
   }
 
-  const nav = navItems(settings, members.find(m => m.id === meMemberId), !!pluginsOn, lockView, !parentDevice && !!meMemberId)
+  const nav = navItems(settings, members.find(m => m.id === meMemberId), !!pluginsOn, lockView, !parentDevice && !!meMemberId, budgetNav)
   // "Me" is lit on their own profile only, not while looking at someone else's.
   const navTab = (section === 'profile' || section === 'journal') && sub !== meMemberId ? '' : section === 'medications' || section === 'insights' || section === 'away' ? '' : section
   return (
@@ -1504,7 +1514,7 @@ function AppRoutes({ urlKey }: { urlKey: string | null }) {
           <main className="content" id="main" tabIndex={-1}>
             <h1 className="sr-only">{tabLabel}</h1>
             <Suspense key={section} fallback={<ScreenLoading />}>
-              {redirect ? null : section === 'routine' ? <RoutineMode /> : section === 'profile' ? <Profile memberId={sub} /> : section === 'journal' ? <Journal memberId={sub} /> : section === 'insights' ? <Insights memberId={sub} /> : section === 'medications' ? <Medications memberId={sub} /> : section === 'activities' ? <Activities sub={sub} rest={rest} /> : section === 'rewards' ? <Rewards memberId={sub} /> : section === 'meals' ? <Meals /> : section === 'outings' ? <Outings /> : section === 'upkeep' ? <Upkeep /> : section === 'trips' ? <Trips /> : section === 'away' ? <Away /> : section === 'school' ? <School /> : tab === 'chores' ? <Chores /> : section === 'lists' ? <Lists /> : section === 'contacts' ? <Contacts /> : section === 'trackers' ? <Trackers sub={sub} /> : tab === 'settings' ? <SettingsView /> : section === 'calendar' ? <CalendarView key="calendar" place="calendar" /> : <CalendarView key="home" place="home" />}
+              {redirect ? null : section === 'routine' ? <RoutineMode /> : section === 'profile' ? <Profile memberId={sub} /> : section === 'journal' ? <Journal memberId={sub} /> : section === 'insights' ? <Insights memberId={sub} /> : section === 'medications' ? <Medications memberId={sub} /> : section === 'activities' ? <Activities sub={sub} rest={rest} /> : section === 'rewards' ? <Rewards memberId={sub} /> : section === 'meals' ? <Meals /> : section === 'outings' ? <Outings /> : section === 'upkeep' ? <Upkeep /> : section === 'trips' ? <Trips /> : section === 'away' ? <Away /> : section === 'school' ? <School /> : section === 'budget' ? <Budget /> : tab === 'chores' ? <Chores /> : section === 'lists' ? <Lists /> : section === 'contacts' ? <Contacts /> : section === 'trackers' ? <Trackers sub={sub} /> : tab === 'settings' ? <SettingsView /> : section === 'calendar' ? <CalendarView key="calendar" place="calendar" /> : <CalendarView key="home" place="home" />}
             </Suspense>
           </main>
           {navMode === 'bottom' && <Nav tab={navTab} mode={navMode} items={nav} toApprove={toApprove} rewardRequests={rewardRequests} />}

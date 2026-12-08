@@ -1,0 +1,149 @@
+// Every Budget call (server: routes/budget*.ts). They go through `request` from api.ts and never
+// through `get`, so no Budget answer is kept in the offline cache (R17.4). A Budget session token,
+// when there is one, goes along in X-Budget-Session. 409 and 401 "locked" answers become typed
+// errors so a screen can reload a sheet or clear itself.
+import { endSession, sessionToken } from './budget-session.ts'
+import { ApiError } from './apiError.ts'
+
+// --- Shapes (the server's budget/types.ts, as JSON) ------------------------------------------------
+
+export type BudgetAccess = 'direct' | 'session-required' | 'denied'
+export type AccessAnswer = { access: BudgetAccess; pinSet: boolean; passkeys: boolean; enabled: boolean }
+export type SessionAnswer = { token: string; idleSeconds: number; maxSeconds: number }
+export type BudgetSettings = { startMonth: string | null; connectionsUsed: number; connectionLimit: number; plaidConfigured: boolean }
+export type GroupKind = 'income' | 'spending'
+export type BudgetGroup = { id: string; name: string; kind: GroupKind; sort: number; archived: boolean; version: number }
+export type BudgetCategory = { id: string; groupId: string; name: string; emoji: string | null; sort: number; archived: boolean; version: number }
+export type GroupsAnswer = { groups: BudgetGroup[]; categories: BudgetCategory[] }
+export type MonthCategory = { id: string; plannedCents: number; spentCents: number; remainingCents: number; pendingCents: number; planVersion: number | null }
+export type MonthGroup = { id: string; plannedCents: number; spentCents: number; remainingCents: number; pendingCents: number; categories: MonthCategory[] }
+export type CountAmount = { count: number; cents: number }
+export type MonthView = {
+  month: string; hasPlan: boolean; groups: MonthGroup[]
+  incomePlannedCents: number; incomeReceivedCents: number; leftToBudgetCents: number; pendingCents: number
+  toSort: CountAmount; needsReview: CountAmount
+}
+export type TransactionState = 'uncategorized' | 'categorized' | 'excluded'
+export type Split = { id?: string; categoryId: string; amountCents: number }
+export type Transaction = {
+  id: string; accountId: string | null; source: 'plaid' | 'manual'; pending: boolean; amountCents: number; date: string; budgetMonth: string
+  name: string; merchant: string | null; note: string | null; state: TransactionState; sortedBy: 'person' | 'rule' | 'transfer' | 'carried' | null
+  splits: Split[]; needsReview: boolean; hint: string | null; version: number
+  /** The grown-up who added it by hand (the server may send it for manual rows). */
+  createdBy?: string | null
+}
+export type TransactionPage = { transactions: Transaction[]; cursor: string | null }
+export type TransactionFilter = 'all' | 'to-sort' | 'needs-review' | 'pending' | 'not-in-budget'
+export type TransactionQuery = { month?: string; filter?: TransactionFilter; accountId?: string; categoryId?: string; q?: string; cursor?: string }
+export type TransactionInput = { accountId?: string | null; date: string; amountCents: number; name: string; merchant?: string | null; note?: string | null; splits?: Split[] }
+export type TransactionPatch = { version: number; splits?: Split[]; state?: TransactionState; note?: string | null; budgetMonth?: string; makeRule?: boolean }
+export type RuleField = 'merchant' | 'description'
+export type RuleMatch = 'is' | 'contains'
+export type RuleOutcome = 'category' | 'excluded'
+export type BudgetRule = {
+  id: string; field: RuleField; match: RuleMatch; pattern: string; outcome: RuleOutcome; categoryId: string | null; accountId: string | null
+  sort: number; enabled: boolean; hits: number; lastHitAt: string | null; version: number
+  createdBy?: string | null
+}
+export type RuleInput = { field: RuleField; match: RuleMatch; pattern: string; outcome: RuleOutcome; categoryId?: string | null; accountId?: string | null }
+export type RulePatch = Partial<RuleInput> & { enabled?: boolean; version: number }
+
+// --- Errors ----------------------------------------------------------------------------------------
+
+/** 401 `locked`: the Budget session is missing or over. The screen clears itself and shows the sign-in. */
+export class BudgetLockedError extends Error {
+  readonly locked = true
+  constructor(message: string) { super(message) }
+}
+/** 409: someone saved first. `current` is the row as it is now; the message already names who changed it. */
+export class BudgetConflictError extends Error {
+  readonly current: Record<string, unknown> | null
+  readonly changedBy: string | null
+  constructor(message: string, current: Record<string, unknown> | null, changedBy: string | null) {
+    super(message)
+    this.current = current
+    this.changedBy = changedBy
+  }
+}
+
+/** Turns an ApiError into BudgetLockedError (401 with `locked`, which also ends the local session) or
+ * BudgetConflictError (409). Anything else comes back unchanged. */
+export function mapBudgetError(e: unknown): unknown {
+  if (!(e instanceof ApiError)) return e
+  const body = (e.body && typeof e.body === 'object' ? e.body : {}) as { locked?: boolean; current?: Record<string, unknown> | null; changedBy?: string | null }
+  if (e.status === 401 && body.locked === true) { endSession(); return new BudgetLockedError(e.message) }
+  if (e.status === 409) return new BudgetConflictError(e.message, body.current ?? null, body.changedBy ?? null)
+  return e
+}
+
+// --- Transport -------------------------------------------------------------------------------------
+
+type Init = RequestInit & { quiet?: boolean }
+export type Transport = (path: string, init: Init) => Promise<unknown>
+const real: Transport = async (path, init) => (await import('./api.ts')).request(path, init)
+let transport: Transport = real
+/** For tests: replace what the calls go through. Call with no argument to restore it. */
+export function setBudgetTransport(t?: Transport): void { transport = t ?? real }
+
+/** One Budget call. Adds X-Budget-Session when a session is open; maps 409 and 401 `locked`. */
+export async function budgetRequest<T>(path: string, init: Init = {}): Promise<T> {
+  const token = sessionToken()
+  const headers = { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { 'X-Budget-Session': token } : {}) }
+  try {
+    return (await transport(['api/budget', path].join(''), { ...init, headers })) as T
+  } catch (e) {
+    throw mapBudgetError(e)
+  }
+}
+
+const json = (method: string, body?: unknown): Init => ({ method, body: body === undefined ? undefined : JSON.stringify(body) })
+/** A path from segments, each encoded: seg('groups', id) -> /groups/the%20id. */
+const seg = (...parts: string[]) => '/' + parts.map(encodeURIComponent).join('/')
+export const queryString = (q: Record<string, string | undefined>): string => {
+  const p = new URLSearchParams()
+  for (const [k, v] of Object.entries(q)) if (v) p.set(k, v)
+  const s = p.toString()
+  return s ? `?${s}` : ''
+}
+const list = <T,>(answer: T[] | Record<string, T[]>, key: string): T[] => (Array.isArray(answer) ? answer : answer[key] ?? [])
+
+export const budgetApi = {
+  access: () => budgetRequest<AccessAnswer>('/access'),
+  rev: () => budgetRequest<{ rev: number }>('/rev', { quiet: true }),
+  settings: () => budgetRequest<BudgetSettings>('/settings'),
+  setStartMonth: (startMonth: string) => budgetRequest<BudgetSettings>('/settings', json('PATCH', { startMonth })),
+
+  // Signing in on a shared device (R2A). Quiet: unlocking isn't a "Saved" moment.
+  openWithPin: (pin: string) => budgetRequest<SessionAnswer>('/session/pin', { ...json('POST', { pin }), quiet: true }),
+  passkeyOptions: () => budgetRequest<Record<string, unknown>>('/session/passkey/options', { method: 'POST', quiet: true }),
+  passkeyVerify: (response: unknown) => budgetRequest<SessionAnswer>('/session/passkey/verify', { ...json('POST', { response }), quiet: true }),
+  closeSession: () => budgetRequest<void>('/session', { method: 'DELETE', quiet: true }),
+  setPin: (pin: string) => budgetRequest<{ ok: boolean }>('/pin', json('PUT', { pin })),
+  removePin: () => budgetRequest<{ ok: boolean }>('/pin', { method: 'DELETE' }),
+
+  setup: (starter: boolean) => budgetRequest<GroupsAnswer>('/setup', json('POST', { starter })),
+  groups: () => budgetRequest<GroupsAnswer>('/groups'),
+  createGroup: (body: { name: string; kind: GroupKind }) => budgetRequest<BudgetGroup>('/groups', json('POST', body)),
+  patchGroup: (id: string, body: { name?: string; sort?: number; archived?: boolean; version: number }) => budgetRequest<BudgetGroup>(seg('groups', id), json('PATCH', body)),
+  deleteGroup: (id: string) => budgetRequest<unknown>(seg('groups', id), { method: 'DELETE' }),
+  createCategory: (body: { groupId: string; name: string; emoji?: string | null }) => budgetRequest<BudgetCategory>('/categories', json('POST', body)),
+  patchCategory: (id: string, body: { name?: string; emoji?: string | null; groupId?: string; sort?: number; archived?: boolean; version: number }) => budgetRequest<BudgetCategory>(seg('categories', id), json('PATCH', body)),
+  deleteCategory: (id: string) => budgetRequest<unknown>(seg('categories', id), { method: 'DELETE' }),
+
+  month: (month: string) => budgetRequest<MonthView>(seg('months', month)),
+  startMonth: (month: string, copyFrom?: string) => budgetRequest<MonthView>(seg('months', month, 'start'), json('POST', copyFrom ? { copyFrom } : {})),
+  setPlan: (month: string, categoryId: string, plannedCents: number, version: number) => budgetRequest<unknown>(seg('months', month, 'plans', categoryId), json('PUT', { plannedCents, version })),
+
+  transactions: (q: TransactionQuery = {}) => budgetRequest<TransactionPage>(seg('transactions') + queryString(q)),
+  createTransaction: (body: TransactionInput) => budgetRequest<Transaction>('/transactions', json('POST', body)),
+  patchTransaction: (id: string, body: TransactionPatch) => budgetRequest<Transaction>(seg('transactions', id), json('PATCH', body)),
+  deleteTransaction: (id: string) => budgetRequest<unknown>(seg('transactions', id), { method: 'DELETE' }),
+
+  rules: async () => list<BudgetRule>(await budgetRequest<BudgetRule[] | { rules: BudgetRule[] }>('/rules'), 'rules'),
+  createRule: (body: RuleInput) => budgetRequest<BudgetRule>('/rules', json('POST', body)),
+  patchRule: (id: string, body: RulePatch) => budgetRequest<BudgetRule>(seg('rules', id), json('PATCH', body)),
+  deleteRule: (id: string) => budgetRequest<unknown>(seg('rules', id), { method: 'DELETE' }),
+  reorderRules: (ids: string[]) => budgetRequest<unknown>('/rules/order', json('PUT', { ids })),
+  previewRule: (id: string) => budgetRequest<{ count: number }>(seg('rules', id, 'preview')),
+  applyRule: (id: string) => budgetRequest<{ count?: number }>(seg('rules', id, 'apply'), { method: 'POST' }),
+}
