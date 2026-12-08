@@ -11,6 +11,7 @@ import { readBudgetSettings } from '../budget/plan.ts';
 import { budgetSessionRoutes } from './budget-session.ts';
 import { budgetPlanRoutes } from './budget-plan.ts';
 import { budgetTransactionsRoutes } from './budget-transactions.ts';
+import { budgetPlaidRoutes } from './budget-plaid.ts';
 
 export const budgetRoutes = createRouter();
 
@@ -82,3 +83,4 @@ budgetRoutes.openapi(
 budgetRoutes.route('/', budgetSessionRoutes);
 budgetRoutes.route('/', budgetPlanRoutes);
 budgetRoutes.route('/', budgetTransactionsRoutes);
+budgetRoutes.route('/', budgetPlaidRoutes);

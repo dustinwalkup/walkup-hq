@@ -19,6 +19,7 @@ import { http2Send } from './apns-node.ts';
 import { guardedLookup, nodeFetch } from './outbound-node.ts';
 import { photoFolder } from './photo-folder-node.ts';
 import { nodeClientIp } from './ratelimit.ts';
+import { startBudgetLoop } from './budget/tick.ts';
 import { isSupervisorPeer } from './webauthn.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -150,6 +151,12 @@ const env: Env = {
   REQUIRE_PASSKEY_SETUP: process.env.REQUIRE_PASSKEY_SETUP,
   PLUGIN_CATALOG_URL: process.env.PLUGIN_CATALOG_URL,
   PLUGINS_CATALOG_ONLY: process.env.PLUGINS_CATALOG_ONLY,
+  PLAID_CLIENT_ID: process.env.PLAID_CLIENT_ID,
+  PLAID_SECRET: process.env.PLAID_SECRET,
+  PLAID_ENV: process.env.PLAID_ENV,
+  BUDGET_CONNECTION_LIMIT: process.env.BUDGET_CONNECTION_LIMIT,
+  BUDGET_SYNC_PAGE_SIZE: process.env.BUDGET_SYNC_PAGE_SIZE ?? '250', // Node has no 10 ms CPU cap: bigger pages
+  BUDGET_WEBHOOKS: process.env.BUDGET_WEBHOOKS,
   FCM_PROJECT_ID: process.env.FCM_PROJECT_ID,
   FCM_CLIENT_EMAIL: process.env.FCM_CLIENT_EMAIL,
   FCM_PRIVATE_KEY: process.env.FCM_PRIVATE_KEY,
@@ -217,3 +224,6 @@ const NOTIFY_INTERVAL_MS = 2 * 60 * 1000;
 setInterval(() => {
   runNotifications(env, new Date()).catch((err) => console.error('notification loop failed', err));
 }, NOTIFY_INTERVAL_MS);
+
+// Budget's bank import: the same tick as the Workers cron, every minute (budget/tick.ts). Does nothing while Budget is off.
+startBudgetLoop(() => kinwall.budgetTick());

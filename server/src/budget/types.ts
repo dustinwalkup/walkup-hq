@@ -199,11 +199,36 @@ export const AccountPatchSchema = z.object({ inBudget: z.boolean().optional(), n
 /** A connection as the API returns it. The access token is never part of it (R18.1). */
 export const ConnectionSchema = z.object({
   id: Id, institutionName: z.string(), status: z.enum(CONNECTION_STATUSES), expiresSoon: z.boolean(), lastSyncedAt: z.string().nullable(), accounts: z.array(AccountSchema),
+  /** Member id of the grown-up who connected it ("Added by"); null when that device has no grown-up behind it. */
+  createdBy: z.string().nullable(),
+  /** Set while new accounts wait for "Same account as … or a new account" (`POST /connect/{linkId}/match`); nothing is imported until then. */
+  matchLinkId: z.string().nullable(),
 }).openapi('BudgetConnection');
 export const ConnectionsResponseSchema = z.object({ connections: z.array(ConnectionSchema), connectionsUsed: z.number().int(), connectionLimit: z.number().int() }).openapi('BudgetConnectionsResponse');
 export const ConnectInputSchema = z.object({ connectionId: z.string().optional() }).openapi('BudgetConnectInput');
-export const ConnectResponseSchema = z.object({ linkId: Id, url: z.string() }).openapi('BudgetConnectResponse');
+export const ConnectResponseSchema = z.object({
+  linkId: Id, url: z.string().describe("Plaid's Hosted Link page: open it in the system browser, never in the app's WebView"),
+  /** How many bank connections are left, only when 2 or fewer are (R3.11); null otherwise. */
+  slotsLeft: z.number().int().nullable(),
+}).openapi('BudgetConnectResponse');
 export const MatchInputSchema = z.object({ pairs: z.array(z.object({ plaidAccountId: Id, accountId: z.string().nullable() })) }).openapi('BudgetMatchInput');
+export const MatchCandidateSchema = z.object({ accountId: Id, name: z.string(), mask: z.string().nullable() }).openapi('BudgetMatchCandidate');
+export const MatchAskSchema = z.object({
+  plaidAccountId: Id, name: z.string(), mask: z.string().nullable(), type: z.string().nullable(),
+  /** "Same account as [name] ••1234": the disconnected accounts it may be; `accountId: null` in a match means "A new account". */
+  candidates: z.array(MatchCandidateSchema),
+}).openapi('BudgetMatchAsk');
+export const CONNECT_OUTCOMES = ['waiting', 'exited', 'finished', 'needs_match', 'duplicate'] as const;
+export const CheckResponseSchema = z.object({
+  status: z.enum(CONNECT_OUTCOMES),
+  /** Plain English for the outcome ("Your bank wasn't connected."); the screen shows its own translation of it. */
+  message: z.string().nullable(),
+  connectionId: z.string().nullable(),
+  /** New accounts that were attached to disconnected ones with the same bank, type and last 4 digits. */
+  attached: z.array(MatchCandidateSchema),
+  /** The accounts that need a choice, while `status` is `needs_match`. */
+  asks: z.array(MatchAskSchema),
+}).openapi('BudgetCheckResponse');
 
 export type MonthView = z.infer<typeof MonthViewSchema>;
 export type TransactionDto = z.infer<typeof TransactionRowSchema>;

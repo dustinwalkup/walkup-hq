@@ -39,6 +39,12 @@ export type Env = NativePushEnv & FcmEnv & {
   HOST_PORTAL_URL?: string;
   PLUGIN_CATALOG_URL?: string; // the list of trusted activity plugins (default: the one kinwall.family's admins keep); see routes/plugins.ts
   PLUGIN_CATALOG?: () => Promise<unknown[]>; // hosts that keep the list themselves hand it over directly instead (hosted reads its registry)
+  PLAID_CLIENT_ID?: string; // Budget bank import (fork-only; budget/plaid.ts): a deployment secret. Unset: bank connections are unavailable
+  PLAID_SECRET?: string; // a deployment secret, never stored, logged or returned
+  PLAID_ENV?: string; // 'sandbox' (default) or 'production': picks Plaid's host and keeps the two apart
+  BUDGET_CONNECTION_LIMIT?: string; // bank connections a family may ever create (default 10, Plaid's Trial cap)
+  BUDGET_SYNC_PAGE_SIZE?: string; // transactions per import page (default 50; Node sets 250)
+  BUDGET_WEBHOOKS?: string; // '1'/'0': send Plaid a webhook URL. Default: on when PUBLIC_URL is https and not localhost
   PLUGINS_CATALOG_ONLY?: string; // '1': only catalog plugins can be installed (no other repos, no uploads). Hosted sets it. // host-run page for managing/deleting this family; linked from Settings -> Access (via /api/me)
 };
 

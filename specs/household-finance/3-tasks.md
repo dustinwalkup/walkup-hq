@@ -392,8 +392,8 @@ Release 2.
 
 ## Release 2: Bank import
 
-- [ ] 7. Plaid client and scheduling _(lane F)_
-  - [ ] 7.1 Add `budget/plaid.ts`, the Plaid client _(M)_
+- [x] 7. Plaid client and scheduling _(lane F)_
+  - [x] 7.1 Add `budget/plaid.ts`, the Plaid client _(M)_
     - Tests first, with `fetch` stubbed by recorded-shape fixtures:
       - only the host for `PLAID_ENV` is ever called;
       - a 15 s timeout;
@@ -401,7 +401,7 @@ Release 2.
       - no secret or token appears in an error or a log;
       - a connection made in sandbox is refused in production.
     - _Requirements: 18.4, 18.8, 18.9, 17.5_
-  - [ ] 7.2 Add the env settings and the Budget schedule _(M)_
+  - [x] 7.2 Add the env settings and the Budget schedule _(M)_
     - `env.ts`: `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`, `BUDGET_CONNECTION_LIMIT`,
       `BUDGET_SYNC_PAGE_SIZE`, `BUDGET_WEBHOOKS`.
     - `wrangler.toml`: a second cron `*/2 * * * *`. `worker.ts`: dispatch on `event.cron`.
@@ -411,13 +411,13 @@ Release 2.
       off.
     - Docs: `docs/self-hosting/configuration.md` and `cloudflare.md` (secrets, the second cron).
     - _Requirements: 5.1, 1.4, 19.1, 19.3; design D5_
-  - [ ] 7.3 Add an optional Plaid sandbox contract test _(S)_
+  - [x] 7.3 Add an optional Plaid sandbox contract test _(S)_
     - Runs only with `PLAID_SANDBOX_TESTS=1`, never in CI: create a link token, finish with
       `user_good`, then sync one page.
     - _Requirements: 3.1, 5.4_
 
-- [ ] 8. Connecting banks _(lane F)_
-  - [ ] 8.1 Start a connection with Hosted Link _(M)_
+- [x] 8. Connecting banks _(lane F)_
+  - [x] 8.1 Start a connection with Hosted Link _(M)_
     - Tests first:
       - `POST /connect` asks only for transactions (read-only), with `days_requested` per D20
         (at least 30) and `hosted_link: {}`;
@@ -428,11 +428,11 @@ Release 2.
       - rate-limited;
       - refused without `ENCRYPTION_KEY`.
     - _Requirements: 3.1, 3.2, 3.9–3.11, 18.3, 18.6, 18.7; design D1, D20_
-  - [ ] 8.2 List the banks already connected before Plaid opens _(S)_
+  - [x] 8.2 List the banks already connected before Plaid opens _(S)_
     - Tests first: `GET /connections` returns each bank's name and its accounts' names and last
       4 digits, with status and "Added by". No token, no Plaid id.
     - _Requirements: 3.8, 2.10, 18.1; design D12_
-  - [ ] 8.3 Finish a connection _(L)_
+  - [x] 8.3 Finish a connection _(L)_
     - Tests first for `POST /connect/{linkId}/check`:
       - still waiting;
       - exited → nothing saved, "Your bank wasn't connected.";
@@ -443,7 +443,7 @@ Release 2.
       - a different grown-up's or device's result is refused.
     - `PATCH /accounts/{id}`: the budget-account switch and renaming.
     - _Requirements: 3.3–3.7, 18.1; design D1_
-  - [ ] 8.4 Remove a duplicate bank at once _(M)_
+  - [x] 8.4 Remove a duplicate bank at once _(M)_
     - Tests first:
       - a new connection with the same institution and the same account types and last 4
         digits as an existing one is removed at Plaid, and its token is wiped;
@@ -451,18 +451,18 @@ Release 2.
       - the answer says it was a duplicate and that the slot isn't given back;
       - the slot counter stays up.
     - _Requirements: 3.8, 3.9; design D12_
-  - [ ] 8.5 Match new accounts to disconnected ones _(M)_
+  - [x] 8.5 Match new accounts to disconnected ones _(M)_
     - Tests first:
       - exactly one disconnected account with the same bank, type and last 4 digits → attached,
         and the answer says so;
       - none or several → `needs_match`, and nothing is imported until `POST /match`;
       - "A new account" creates one.
     - _Requirements: 3.8a, 15.6_
-  - [ ] 8.6 Reconnect a bank that needs sign-in again _(M)_
+  - [x] 8.6 Reconnect a bank that needs sign-in again _(M)_
     - Tests first: update mode reuses the connection; no slot is used; importing resumes from
       the saved cursor; changed accounts are matched as in 8.5.
     - _Requirements: 4.2, 4.3_
-  - [ ] 8.7 Handle a server with no Plaid keys _(S)_
+  - [x] 8.7 Handle a server with no Plaid keys _(S)_
     - Tests first: `/settings` says bank connections are unavailable; `/connect` is refused
       with the plain message; manual transactions still work.
     - _Requirements: 3.12_

@@ -7,6 +7,7 @@ import { todayInTz } from '../routes/members.ts';
 import { hostTimezone } from '../env.ts';
 import { tm, type Lang } from '../i18n.ts';
 import { budgetBatch } from './db.ts';
+import { plaidConfigured } from './plaid.ts';
 import { addMonths, compareMonths, monthView, type MonthViewResult } from './math.ts';
 import { EMPTY_START, STARTER } from './starter.ts';
 import type { CategoryRow, GroupRow } from './types.ts';
@@ -47,14 +48,12 @@ export async function ensureStartMonth(db: KinwallDb, now = new Date()): Promise
 export async function readBudgetSettings(env: Env) {
   const { startMonth } = await ensureStartMonth(env.DB);
   const used = await env.DB.prepare("SELECT value FROM settings WHERE key = 'budgetConnectionsCreated'").first<{ value: string }>();
-  // PLAID_* and BUDGET_CONNECTION_LIMIT join env.ts in the Plaid task; read here without touching that shared file.
-  const e = env as unknown as Record<string, unknown>;
-  const limit = Number(e.BUDGET_CONNECTION_LIMIT);
+  const limit = Number(env.BUDGET_CONNECTION_LIMIT);
   return {
     startMonth,
     connectionsUsed: Number(used?.value) || 0,
     connectionLimit: Number.isInteger(limit) && limit > 0 ? limit : 10,
-    plaidConfigured: !!(e.PLAID_CLIENT_ID && e.PLAID_SECRET),
+    plaidConfigured: plaidConfigured(env),
   };
 }
 

@@ -66,6 +66,7 @@ General API calls aren't rate-limited. Only credential guessing is. "Per address
 | Recovery-code login | 10 per hour per address, 30 per hour overall |
 | Night PIN check | 5 wrong tries per device and 30 for the whole family per 15 minutes (429) |
 | Budget PIN check (`POST /api/budget/session/pin`) | 5 wrong tries per device and 20 for the whole family per 15 minutes (429 with `waitMinutes` and a `Retry-After` header) |
+| Budget bank connections (`POST /api/budget/connect`) | 10 per minute for the whole family (429) |
 | Shared recipe pages and photos (`/r/*`) | 120 per minute per address |
 | Google Photos pictures (`GET /api/google-photos/next`) | 300 per hour per key |
 | Connecting Google Photos | 20 per hour |
