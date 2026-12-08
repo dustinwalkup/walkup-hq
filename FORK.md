@@ -49,6 +49,9 @@ Walkup HQ adds a Household Finance feature, Budget, that upstream doesn't have. 
     `docs/self-hosting/configuration.md` and `cloudflare.md` (Plaid keys, the second cron), `docs/integrations/rest-api.md` (the Connect rate limit).
   - Importing (task 9, lane G): `server/src/auth.ts` (`PUBLIC_PATH` gains `/api/budget/plaid/webhook`, Plaid calls it without a key; one line and a comment),
     `docs/integrations/rest-api.md` (the Refresh and webhook rate limits).
+  - Bank screens and docs (task 10): no new shared web files; the Accounts tab, `budget-bank.ts`, Undo match in the Sort sheet and the demo's bank flows live in
+    `budget*` files, plus the generated `web/src/locales/*.json`. `docs/self-hosting/configuration.md` and `cloudflare.md` gain the webhook, sandbox-test and secrets notes.
+  - Also shared and not listed above: `docs/SUMMARY.md` (the Budget page link), `server/test/features.test.ts` and `web/test/featureConfig.test.ts` (the new feature name).
   - Web screen (task 6): `web/src/App.tsx` (nav item, lazy loader, route, `featureRedirect`, the locked-entry hint; about 15 lines),
     `web/src/api.ts` (`export { req as request }`, the `api/budget` mock dispatch, and the server's JSON answer kept on `ApiError.body`),
     `web/src/apiError.ts` (`body`), `web/src/icons.tsx` (`WalletIcon`, `WalletLockedIcon`), `web/src/Settings.tsx` (one import and one

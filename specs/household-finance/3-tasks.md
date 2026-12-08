@@ -541,7 +541,7 @@ Release 2.
       - the slot counter isn't lowered.
     - _Requirements: 4.5, 4.6, 4.7, 3.9_
 
-- [ ] 10. Bank connections on screen _(lane H)_
+- [x] 10. Bank connections on screen _(lane H)_
   - [x] 10.1 Add the Accounts tab _(L)_
     - `BudgetAccounts.tsx`:
       - each connection with a status chip in words, accounts with last 4 digits, the
@@ -564,7 +564,7 @@ Release 2.
       on matched pairs, with "Undo match"; the transfer hint; "Reconnect" on the Budget screen
       when a bank needs it.
     - _Requirements: 6.1, 5.10, 4.2, 12.5, 12.8_
-  - [ ] 10.3 Write the bank docs _(S)_
+  - [x] 10.3 Write the bank docs _(S)_
     - `docs/using/budget.md`: connecting Chase and Wells Fargo, the 10-connection limit and what
       uses a slot, pending charges, transfers. `docs/self-hosting/`: Plaid keys, sandbox vs
       production, webhooks. Update the `FORK.md` list.

@@ -25,7 +25,7 @@ export type MonthView = {
 }
 export type TransactionState = 'uncategorized' | 'categorized' | 'excluded'
 export type Split = { id?: string; categoryId: string; amountCents: number }
-/** How two matched rows are labeled (Task 9, assumed): `linkKind` is set on both sides of a matched pair, null or missing otherwise. */
+/** How two matched rows are labeled: `linkKind` is set on both sides of a matched pair, null or missing otherwise. */
 export type LinkKind = 'transfer' | 'card_payment'
 export type Transaction = {
   id: string; accountId: string | null; source: 'plaid' | 'manual'; pending: boolean; amountCents: number; date: string; budgetMonth: string
@@ -33,7 +33,7 @@ export type Transaction = {
   splits: Split[]; needsReview: boolean; hint: string | null; version: number
   /** Member id of the grown-up who added it by hand; null for bank rows and for a device with no grown-up behind it. */
   createdBy: string | null
-  /** ASSUMED (lane G, Task 9): set on both sides of an automatic match, "Transfer" or "Card payment". Missing or null when not matched. */
+  /** Set on both sides of an automatic match, "Transfer" or "Card payment". Missing or null when not matched. */
   linkKind?: LinkKind | null
 }
 export type TransactionPage = { transactions: Transaction[]; cursor: string | null }
@@ -62,14 +62,17 @@ export type RulePatch = Partial<RuleInput> & { enabled?: boolean; version: numbe
 
 // --- Bank connections (server: budget/types.ts, routes/budget-plaid.ts) -----------------------------
 
-export type ConnectionStatus = 'importing' | 'ok' | 'needs_login' | 'trouble' | 'disconnected'
+export type ConnectionStatus = 'importing' | 'ok' | 'needs_login' | 'revoked' | 'trouble' | 'disconnected'
 export type BudgetAccount = {
   id: string; connectionId: string | null; institutionName: string | null; name: string; mask: string | null; type: string | null; subtype: string | null
   inBudget: boolean; balanceCents: number | null; availableCents: number | null; balanceAt: string | null; version: number
 }
 export type BankConnection = {
   id: string; institutionName: string; status: ConnectionStatus; expiresSoon: boolean; lastSyncedAt: string | null; accounts: BudgetAccount[]
-  createdBy: string | null; matchLinkId: string | null
+  createdBy: string | null
+  /** When Refresh works again (once per 15 minutes per bank); null when it works now. */
+  refreshAvailableAt: string | null
+  matchLinkId: string | null
 }
 export type ConnectionsAnswer = { connections: BankConnection[]; connectionsUsed: number; connectionLimit: number }
 export type ConnectAnswer = { linkId: string; url: string; slotsLeft: number | null }
@@ -78,8 +81,12 @@ export type MatchAsk = { plaidAccountId: string; name: string; mask: string | nu
 export type ConnectOutcome = 'waiting' | 'exited' | 'finished' | 'needs_match' | 'duplicate'
 export type CheckAnswer = { status: ConnectOutcome; message: string | null; connectionId: string | null; attached: MatchCandidate[]; asks: MatchAsk[] }
 export type MatchPair = { plaidAccountId: string; accountId: string | null }
-/** ASSUMED (lane G, Task 9): what Disconnect answers. `removedAtPlaid: false` means Plaid's removal failed (the token is wiped anyway). */
-export type DisconnectAnswer = { removedAtPlaid: boolean }
+/** What Refresh answers. `checked` is false when the bank couldn't be reached just now; `importing` is true while more is still to come. */
+export type RefreshAnswer = { status: ConnectionStatus; lastSyncedAt: string | null; lastRefreshAt: string; checked: boolean; importing: boolean }
+/** What Disconnect answers. `removedAtPlaid: false` / `bankMayStillList` means Plaid's removal failed (the token is wiped anyway). `message` is the server's English; the screen words it itself. */
+export type DisconnectAnswer = { removedAtPlaid: boolean; bankMayStillList: boolean; transactionsDeleted: boolean; message: string | null }
+/** What Undo match answers: both sides of the pair, as they are now (a side someone re-sorted keeps its category). */
+export type UnlinkAnswer = { transactions: Transaction[] }
 
 // --- Errors ----------------------------------------------------------------------------------------
 
@@ -188,12 +195,10 @@ export const budgetApi = {
   matchConnect: (linkId: string, pairs: MatchPair[]) => budgetRequest<CheckAnswer>(seg('connect', linkId, 'match'), json('POST', { pairs })),
   patchAccount: (id: string, body: { inBudget?: boolean; name?: string; version: number }) => budgetRequest<BudgetAccount>(seg('accounts', id), json('PATCH', body)),
 
-  // --- ASSUMED SHAPES: lane G (Task 9) owns these routes. Reconcile with server/src/routes/budget-plaid.ts. ---
-  /** POST /connections/{id}/refresh: "Check now", once per 15 minutes per connection (a refusal comes back as its plain message). The answer isn't read. */
-  refreshConnection: (id: string) => budgetRequest<unknown>(seg('connections', id, 'refresh'), { method: 'POST', quiet: true }),
+  /** POST /connections/{id}/refresh: "Check now", once per 15 minutes per bank. A retry too soon is a 429 whose body has `availableAt`; 409 while the bank needs signing in or matching; 400 once disconnected. */
+  refreshConnection: (id: string) => budgetRequest<RefreshAnswer>(seg('connections', id, 'refresh'), { method: 'POST', quiet: true }),
   /** DELETE /connections/{id}?deleteTransactions=: removes the bank and wipes its token. */
-  disconnect: (id: string, deleteTransactions: boolean) => budgetRequest<DisconnectAnswer | undefined>(seg('connections', id) + (deleteTransactions ? '?deleteTransactions=true' : ''), { method: 'DELETE' }),
-  /** POST /transactions/{id}/unlink: undo a transfer or card-payment match; both sides go back to Uncategorized. The answer isn't read. */
-  unlinkTransaction: (id: string) => budgetRequest<unknown>(seg('transactions', id, 'unlink'), { method: 'POST' }),
-  // --- end of assumed shapes ---
+  disconnect: (id: string, deleteTransactions: boolean) => budgetRequest<DisconnectAnswer>(seg('connections', id) + (deleteTransactions ? '?deleteTransactions=true' : ''), { method: 'DELETE' }),
+  /** POST /transactions/{id}/unlink: undo a transfer or card-payment match. Answers both sides; 400 when the row isn't matched. */
+  unlinkTransaction: (id: string) => budgetRequest<UnlinkAnswer>(seg('transactions', id, 'unlink'), { method: 'POST' }),
 }

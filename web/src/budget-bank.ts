@@ -3,7 +3,8 @@
 // words, never only a color. The server's own messages (budget/connect.ts) are English; the screen shows
 // these translated words for each outcome instead.
 import { intlLocale, t, tn } from './i18n.ts'
-import type { BankConnection, BudgetAccount, CheckAnswer, DisconnectAnswer, LinkKind, MatchAsk, MatchCandidate } from './budget-api.ts'
+import { ApiError } from './apiError.ts'
+import type { BankConnection, BudgetAccount, CheckAnswer, DisconnectAnswer, LinkKind, MatchAsk, MatchCandidate, RefreshAnswer, Transaction } from './budget-api.ts'
 
 /** How often the screen asks whether the bank sign-in finished, and when it stops asking. */
 export const POLL_MS = 3000
@@ -31,21 +32,48 @@ export const lastUpdatedText = (c: Pick<BankConnection, 'lastSyncedAt'>, now = D
 
 // --- Status -----------------------------------------------------------------------------------------
 
-export type StatusKey = 'importing' | 'ok' | 'needs_login' | 'trouble' | 'disconnected' | 'expires'
+export type StatusKey = 'importing' | 'ok' | 'needs_login' | 'revoked' | 'trouble' | 'disconnected' | 'expires'
 export type StatusChip = { key: StatusKey; text: string; attention: boolean }
 
 /** Whether Reconnect is offered: the bank needs a new sign-in, or says access ends soon (R4.2). Never for a disconnected one. */
 export const needsReconnect = (c: Pick<BankConnection, 'status' | 'expiresSoon'>): boolean =>
-  c.status === 'needs_login' || (c.expiresSoon && c.status !== 'disconnected')
+  c.status === 'needs_login' || (c.expiresSoon && c.status !== 'disconnected' && c.status !== 'revoked')
 export const connectionsNeedingReconnect = (list: BankConnection[]): BankConnection[] => list.filter(needsReconnect)
 
-/** Refresh ("check now") is for a bank that is connected and not already importing. */
-export const canRefresh = (c: Pick<BankConnection, 'status'>): boolean => c.status === 'ok' || c.status === 'trouble'
+/** Refresh ("check now") is for a bank that is connected, not importing, not waiting for its accounts to be matched, and not checked in the last 15 minutes. */
+export const canRefresh = (c: Pick<BankConnection, 'status' | 'matchLinkId' | 'refreshAvailableAt'>, now = Date.now()): boolean =>
+  showsRefresh(c) && !(c.refreshAvailableAt && new Date(c.refreshAvailableAt).getTime() > now)
+/** The Refresh button is there for a connected bank, but turned off (with the wait said) while it was just checked. */
+export const showsRefresh = (c: Pick<BankConnection, 'status' | 'matchLinkId'>): boolean => (c.status === 'ok' || c.status === 'trouble') && !c.matchLinkId
+
+/** Under a Refresh that is off because the bank was just checked: when it works again. Null when it works now or isn't the reason. */
+export function refreshWaitText(c: Pick<BankConnection, 'status' | 'matchLinkId' | 'refreshAvailableAt'>, now = Date.now()): string | null {
+  if ((c.status !== 'ok' && c.status !== 'trouble') || c.matchLinkId || !c.refreshAvailableAt || new Date(c.refreshAvailableAt).getTime() <= now) return null
+  return t('You can check again {time}', { time: timeAgo(c.refreshAvailableAt, now) })
+}
+
+/** A 429 from Refresh that says when it works again; null for any other error (the screen shows the server's own message then). */
+export function refreshTooSoonText(e: unknown, now = Date.now()): string | null {
+  if (!(e instanceof ApiError) || e.status !== 429) return null
+  const at = (e.body as { availableAt?: unknown } | undefined)?.availableAt
+  return typeof at === 'string' ? t('Checked just now. You can check again {time}.', { time: timeAgo(at, now) }) : null
+}
+
+/** What to tell the grown-up after Refresh worked: how it went. `bad`: the bank couldn't be reached. */
+export function refreshedText(bank: string, a: Pick<RefreshAnswer, 'checked' | 'importing'>): { text: string; bad: boolean } {
+  if (!a.checked) return { text: t("Couldn't reach {bank} just now. We'll keep trying.", { bank }), bad: true }
+  return { text: a.importing ? t('Checked {bank}. More is still coming in.', { bank }) : t('Checked {bank}', { bank }), bad: false }
+}
+
+/** What to tell the grown-up after Undo match, from both rows the server answers with. A side someone sorted since keeps its category. */
+export const unlinkedText = (rows: Pick<Transaction, 'state'>[]): string =>
+  rows.every(r => r.state === 'uncategorized') ? t('Match undone: both sides are back in To sort') : t('Match undone. A side you sorted keeps its category.')
 
 /** The words for a connection's state (R4.1). `attention`: it needs a grown-up, so the chip gets a warning shape too. */
 export function statusChip(c: BankConnection, now = Date.now()): StatusChip {
   if (c.status === 'importing') return { key: 'importing', text: t('Importing…'), attention: false }
   if (c.status === 'needs_login') return { key: 'needs_login', text: t('Needs you to sign in again'), attention: true }
+  if (c.status === 'revoked') return { key: 'revoked', text: t('Bank access removed'), attention: true }
   if (c.status === 'trouble') return { key: 'trouble', text: t('Having trouble'), attention: true }
   if (c.status === 'disconnected') return { key: 'disconnected', text: t('Disconnected'), attention: false }
   if (c.expiresSoon) return { key: 'expires', text: t('Access ends soon'), attention: true }
@@ -56,6 +84,7 @@ export function statusChip(c: BankConnection, now = Date.now()): StatusChip {
 export function statusHelp(c: BankConnection, bank = c.institutionName): string | null {
   if (c.status === 'trouble') return t("Having trouble: {bank} isn't responding. We'll keep trying.", { bank })
   if (c.status === 'needs_login') return t('Sign in to {bank} again to keep importing. Nothing you have here is lost.', { bank })
+  if (c.status === 'revoked') return t('{bank} no longer lets Kinwall in. Disconnect it and connect it again to keep importing. Its transactions stay in the budget.', { bank })
   if (c.status === 'disconnected') return t('Importing has stopped. Its transactions stay in the budget.')
   if (c.expiresSoon) return t("{bank} says Kinwall's access will end soon. Reconnect to keep importing.", { bank })
   return null
@@ -124,8 +153,9 @@ export const matchComplete = (asks: Pick<MatchAsk, 'plaidAccountId'>[], answers:
 // --- Disconnect ---------------------------------------------------------------------------------------
 
 /** After Disconnect: when the bank couldn't be told, the token is wiped anyway and we say so (R4.7). */
-export const disconnectedText = (bank: string, a: DisconnectAnswer | undefined): string =>
-  a && a.removedAtPlaid === false ? t('Disconnected here. {bank} may still list Kinwall as connected.', { bank }) : t('Disconnected: {bank}', { bank })
+export const disconnectedText = (bank: string, a: DisconnectAnswer): string =>
+  a.bankMayStillList ? t('Disconnected here. {bank} may still list Kinwall as connected.', { bank })
+    : a.transactionsDeleted ? t('Disconnected: {bank}. Its transactions were deleted.', { bank }) : t('Disconnected: {bank}', { bank })
 
 // --- On the Budget screen and the transaction list -------------------------------------------------------
 

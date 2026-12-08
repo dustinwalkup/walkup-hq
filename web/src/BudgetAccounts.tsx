@@ -17,7 +17,7 @@ import {
   budgetApi, BudgetConflictError, type BankConnection, type BudgetAccount, type BudgetSettings, type CheckAnswer, type ConnectionsAnswer, type MatchAsk,
 } from './budget-api.ts'
 import {
-  accountKind, accountLine, attachedText, canRefresh, connectBlock, connectNotice, disconnectedText, lastUpdatedText, matchChoices, matchComplete, needsReconnect, NEW_ACCOUNT, outcomeText,
+  accountKind, accountLine, attachedText, showsRefresh, refreshedText, refreshTooSoonText, refreshWaitText, connectBlock, connectNotice, disconnectedText, lastUpdatedText, matchChoices, matchComplete, needsReconnect, NEW_ACCOUNT, outcomeText,
   pollGivesUp, POLL_MS, slotsLeftText, slotsText, statusChip, statusHelp,
 } from './budget-bank.ts'
 
@@ -86,9 +86,16 @@ function BankCard({ c, addedBy, reload, onReconnect, onMatch, onMore }: { c: Ban
   const [busy, setBusy] = useState(false)
   const chip = statusChip(c)
   const help = statusHelp(c)
+  const wait = refreshWaitText(c)
   const refresh = async () => {
     setBusy(true)
-    try { await budgetApi.refreshConnection(c.id); toast(t('Checking {bank} for new transactions', { bank: c.institutionName })); reload() } catch (e) { toast(say(e), true) } finally { setBusy(false) }
+    try {
+      const done = refreshedText(c.institutionName, await budgetApi.refreshConnection(c.id))
+      toast(done.text, done.bad); reload()
+    } catch (e) {
+      toast(refreshTooSoonText(e) ?? say(e), true)
+      reload() // the list says when Refresh works again, or what state the bank is in now
+    } finally { setBusy(false) }
   }
   return (
     <section className="board-card budget-bank" aria-label={c.institutionName}>
@@ -108,9 +115,10 @@ function BankCard({ c, addedBy, reload, onReconnect, onMatch, onMore }: { c: Ban
       </ul>
       <div className="budget-bank-actions">
         {needsReconnect(c) && <button type="button" className="btn btn-primary" onClick={onReconnect}>{t('Reconnect')}</button>}
-        {canRefresh(c) && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void refresh()}>{busy ? t('Checking…') : t('Refresh')}</button>}
+        {showsRefresh(c) && <button type="button" className="btn btn-secondary" disabled={busy || !!wait} onClick={() => void refresh()}>{busy ? t('Checking…') : t('Refresh')}</button>}
         <button type="button" className="btn btn-secondary" onClick={onMore}>{t('More…')}</button>
       </div>
+      {wait && <p className="field-hint budget-bank-wait" role="status">{wait}</p>}
     </section>
   )
 }
@@ -150,7 +158,7 @@ function BankSheet({ c, addedBy, onClose, onChanged }: { c: BankConnection; adde
     setBusy(true)
     try {
       const answer = await budgetApi.disconnect(c.id, choice.deleteTransactions)
-      toast(disconnectedText(c.institutionName, answer), answer?.removedAtPlaid === false)
+      toast(disconnectedText(c.institutionName, answer), answer.bankMayStillList)
       onChanged(); onClose()
     } catch (e) { toast(say(e), true) } finally { setBusy(false) }
   }

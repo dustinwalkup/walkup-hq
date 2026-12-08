@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs'
 import { ApiError } from '../src/apiError.ts'
 import { budgetApi, setBudgetTransport, type BankConnection, type BudgetAccount, type CheckAnswer, type Transaction } from '../src/budget-api.ts'
 import {
-  accountLine, attachedText, bankBanner, matchedNotice, canRefresh, connectBlock, connectNotice, connectionsNeedingReconnect, disconnectedText, lastUpdatedText, matchChoices, matchComplete, needsReconnect, outcomeText,
-  NEW_ACCOUNT, pollGivesUp, POLL_GIVE_UP_MS, POLL_MS, slotsLeftText, slotsText, statusChip,
+  accountLine, attachedText, bankBanner, matchedNotice, canRefresh, refreshWaitText, refreshTooSoonText, refreshedText, unlinkedText, connectBlock, connectNotice, connectionsNeedingReconnect, disconnectedText, lastUpdatedText, matchChoices, matchComplete, needsReconnect, outcomeText,
+  NEW_ACCOUNT, pollGivesUp, POLL_GIVE_UP_MS, POLL_MS, slotsLeftText, slotsText, statusChip, statusHelp,
 } from '../src/budget-bank.ts'
 import { transactionBadges } from '../src/budget.ts'
 
@@ -17,7 +17,7 @@ const acct = (p: Partial<BudgetAccount> = {}): BudgetAccount => ({
   balanceCents: null, availableCents: null, balanceAt: null, version: 1, ...p,
 })
 const conn = (p: Partial<BankConnection> = {}): BankConnection => ({
-  id: 'c1', institutionName: 'Harbor Bank', status: 'ok', expiresSoon: false, lastSyncedAt: ISO(5), accounts: [acct()], createdBy: 'm1', matchLinkId: null, ...p,
+  id: 'c1', institutionName: 'Harbor Bank', status: 'ok', expiresSoon: false, lastSyncedAt: ISO(5), accounts: [acct()], createdBy: 'm1', refreshAvailableAt: null, matchLinkId: null, ...p,
 })
 
 test('WB-10: every connection status is said in words, and the ones that need you are marked', () => {
@@ -108,10 +108,52 @@ test('WB-21: Refresh is offered only for a bank that is connected and not alread
   assert.equal(canRefresh(conn({ status: 'disconnected' })), false)
 })
 
-test('WB-22: a failed removal at the bank still says it was disconnected here', () => {
-  assert.equal(disconnectedText('Harbor Bank', { removedAtPlaid: true }), 'Disconnected: Harbor Bank')
-  assert.equal(disconnectedText('Harbor Bank', { removedAtPlaid: false }), 'Disconnected here. Harbor Bank may still list Kinwall as connected.')
-  assert.equal(disconnectedText('Harbor Bank', undefined), 'Disconnected: Harbor Bank', 'an answer with no body is a plain success')
+test('WB-22: a failed removal at the bank still says it was disconnected here; deleted transactions are said too', () => {
+  const a = { removedAtPlaid: true, bankMayStillList: false, transactionsDeleted: false, message: null }
+  assert.equal(disconnectedText('Harbor Bank', a), 'Disconnected: Harbor Bank')
+  assert.equal(disconnectedText('Harbor Bank', { ...a, removedAtPlaid: false, bankMayStillList: true, message: 'x' }), 'Disconnected here. Harbor Bank may still list Kinwall as connected.')
+  assert.equal(disconnectedText('Harbor Bank', { ...a, transactionsDeleted: true }), 'Disconnected: Harbor Bank. Its transactions were deleted.')
+})
+
+test('WB-29: revoked says "Bank access removed", needs a grown-up, offers no Reconnect and no Refresh', () => {
+  const c = conn({ status: 'revoked' })
+  assert.deepEqual(statusChip(c, NOW), { key: 'revoked', text: 'Bank access removed', attention: true })
+  assert.equal(needsReconnect(c), false)
+  assert.equal(canRefresh(c, NOW), false)
+  assert.equal(statusHelp(c), 'Harbor Bank no longer lets Kinwall in. Disconnect it and connect it again to keep importing. Its transactions stay in the budget.')
+  assert.equal(bankBanner([c]), null)
+  assert.equal(needsReconnect(conn({ status: 'revoked', expiresSoon: true })), false)
+})
+
+test('WB-30: Refresh is on only for a connected bank that is free to check; otherwise it says when', () => {
+  assert.equal(canRefresh(conn(), NOW), true)
+  assert.equal(canRefresh(conn({ status: 'trouble' }), NOW), true)
+  assert.equal(canRefresh(conn({ status: 'importing' }), NOW), false)
+  assert.equal(canRefresh(conn({ matchLinkId: 'l1' }), NOW), false, 'accounts wait to be matched')
+  assert.equal(canRefresh(conn({ refreshAvailableAt: ISO(-10) }), NOW), false, 'checked within 15 minutes')
+  assert.equal(canRefresh(conn({ refreshAvailableAt: ISO(1) }), NOW), true, 'the wait is over')
+  assert.equal(refreshWaitText(conn({ refreshAvailableAt: ISO(-10) }), NOW), 'You can check again in 10 minutes')
+  assert.equal(refreshWaitText(conn(), NOW), null)
+  assert.equal(refreshWaitText(conn({ refreshAvailableAt: ISO(1) }), NOW), null)
+  assert.equal(refreshWaitText(conn({ status: 'needs_login', refreshAvailableAt: ISO(-10) }), NOW), null)
+})
+
+test('WB-31: a refused Refresh (429) says when to try again; the other answers say what happened', () => {
+  const e = new ApiError(429, 'Checked a moment ago.', { error: 'Checked a moment ago.', lastSyncedAt: ISO(3), availableAt: ISO(-12) })
+  assert.equal(refreshTooSoonText(e, NOW), 'Checked just now. You can check again in 12 minutes.')
+  assert.equal(refreshTooSoonText(new ApiError(429, 'Too many tries', { error: 'Too many tries' }), NOW), null)
+  assert.equal(refreshTooSoonText(new ApiError(409, 'x', {}), NOW), null)
+  assert.equal(refreshTooSoonText(new Error('x'), NOW), null)
+  const ans = { status: 'ok' as const, lastSyncedAt: ISO(0), lastRefreshAt: ISO(0), checked: true, importing: false }
+  assert.equal(refreshedText('Harbor Bank', ans).text, 'Checked Harbor Bank')
+  assert.equal(refreshedText('Harbor Bank', { ...ans, importing: true }).text, 'Checked Harbor Bank. More is still coming in.')
+  assert.deepEqual(refreshedText('Harbor Bank', { ...ans, checked: false, status: 'trouble' }), { text: "Couldn't reach Harbor Bank just now. We'll keep trying.", bad: true })
+})
+
+test('WB-32: Undo match says what happened to each side, from both rows the server sends back', () => {
+  const row = (state: Transaction['state'] = 'uncategorized') => ({ state })
+  assert.equal(unlinkedText([row(), row()]), 'Match undone: both sides are back in To sort')
+  assert.equal(unlinkedText([row(), row('categorized')]), 'Match undone. A side you sorted keeps its category.')
 })
 
 test('WB-23: a matched pair is labeled Transfer or Card payment', () => {

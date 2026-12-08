@@ -427,6 +427,19 @@ test('Refresh: not found, disconnected, needs signing in, waiting for matching, 
   assert.equal((await s.req('/api/budget/connections/match/refresh', 'POST')).status, 409);
 });
 
+test('Refresh: a bank whose access was removed is told to disconnect, not to Reconnect', async () => {
+  const { s } = await importSetup();
+  await addConnection(s, { id: 'login', status: 'needs_login', nextSyncAt: null });
+  await addConnection(s, { id: 'revoked', status: 'revoked', nextSyncAt: null });
+  const login = await s.req('/api/budget/connections/login/refresh', 'POST');
+  assert.equal(login.status, 409);
+  assert.match(login.json.error, /Reconnect/);
+  const revoked = await s.req('/api/budget/connections/revoked/refresh', 'POST');
+  assert.equal(revoked.status, 409);
+  assert.match(revoked.json.error, /Disconnect it/);
+  assert.doesNotMatch(revoked.json.error, /Reconnect/);
+});
+
 test('Refresh with no Plaid keys is refused plainly', async () => {
   const { s } = await importSetup({ env: { PLAID_CLIENT_ID: undefined, PLAID_SECRET: undefined } });
   await addConnection(s);

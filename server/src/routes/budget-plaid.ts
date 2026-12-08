@@ -56,7 +56,7 @@ budgetPlaidRoutes.openapi(
   createRoute({
     method: 'get', path: '/api/budget/connections', tags: ['Budget'], security,
     summary: 'The connected banks, their accounts, and how many bank connections are used',
-    description: "Each bank with its status (`importing`, `ok`, `needs_login`, `trouble`, `disconnected`), who added it, and its accounts with names and last 4 digits. Shown before Plaid opens, so a grown-up can recognize a bank that is already connected and use Reconnect instead. Never holds the access token, Plaid's ids or cursors. `matchLinkId` is set while new accounts wait for a choice (`POST /connect/{linkId}/match`).",
+    description: "Each bank with its status (`importing`, `ok`, `needs_login`, `revoked`, `trouble`, `disconnected`), who added it, and its accounts with names and last 4 digits. Shown before Plaid opens, so a grown-up can recognize a bank that is already connected and use Reconnect instead. Never holds the access token, Plaid's ids or cursors. `matchLinkId` is set while new accounts wait for a choice (`POST /connect/{linkId}/match`).",
     responses: { 200: json(ConnectionsResponseSchema), ...guarded },
   }),
   async (c) => c.json(await listConnections(c.env), 200),
@@ -138,7 +138,7 @@ budgetPlaidRoutes.openapi(
   createRoute({
     method: 'post', path: '/api/budget/connections/{id}/refresh', tags: ['Budget'], security,
     summary: 'Check a bank now',
-    description: "Runs one import page right away, within the request. Allowed once per bank every 15 minutes: a second try answers 429 with `lastSyncedAt` (when it was last checked) and `availableAt` (when Refresh works again). Refused (409) while the bank needs signing in again (use Reconnect) or its accounts still wait to be matched, 400 for a disconnected bank, and rate-limited. `checked` is false when the bank couldn't be reached just now; the bank's status then says what is wrong. `importing` is true while more is still to come.",
+    description: "Runs one import page right away, within the request. Allowed once per bank every 15 minutes: a second try answers 429 with `lastSyncedAt` (when it was last checked) and `availableAt` (when Refresh works again). Refused (409) while the bank needs signing in again (use Reconnect), its access was removed (disconnect it), or its accounts still wait to be matched, 400 for a disconnected bank, and rate-limited. `checked` is false when the bank couldn't be reached just now; the bank's status then says what is wrong. `importing` is true while more is still to come.",
     request: { params: IdParam },
     responses: {
       200: json(RefreshResponseSchema), 400: { description: 'That bank was disconnected', ...errBody }, 409: { description: 'The bank needs signing in again, or its accounts need matching first', ...errBody },

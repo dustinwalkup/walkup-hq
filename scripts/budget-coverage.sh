@@ -6,7 +6,7 @@
 # Thresholds are checked per group, so "pure modules >= 95%" isn't diluted by the rest:
 #   pure    server/src/budget/{math,classify,apply,transfers,guard}.ts   lines 95, branches 90
 #   server  other server/src/budget/** and server/src/routes/budget*.ts  lines 85, branches 75
-#   web     web/src/{budget,budget-session,budget-api,budget-math}.ts    lines 85, branches 75
+#   web     web/src/{budget,budget-session,budget-api,budget-math,budget-bank}.ts lines 85, branches 75
 #   overall all Budget code (server)                                     lines 80
 # A group with no Budget tests or no Budget source files yet is skipped with a note (exit 0), so the
 # script is safe to run from the first task (an empty coverage report would otherwise read as 100%).
@@ -47,7 +47,7 @@ if [ "$which" = all ] || [ "$which" = server ]; then
 fi
 if [ "$which" = all ] || [ "$which" = web ]; then
   run web "web logic" 85 75 'test/budget*.test.ts' \
-    'src/budget.ts' 'src/budget-session.ts' 'src/budget-api.ts' 'src/budget-math.ts'
+    'src/budget.ts' 'src/budget-session.ts' 'src/budget-api.ts' 'src/budget-math.ts' 'src/budget-bank.ts'
 fi
 
 [ $failed -eq 0 ] || { echo "Budget coverage is below the goals (test plan, section 2)."; exit 1; }

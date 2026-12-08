@@ -158,6 +158,8 @@ Budget (a fork-only feature, off until a grown-up turns it on) imports transacti
 4. Plaid's Trial plan allows 10 production connections ever, and removing one doesn't give the slot back. Budget counts every connection it has made (`BUDGET_CONNECTION_LIMIT`).
 5. **Webhooks** need Plaid to reach `PUBLIC_URL`. On a server that can't be reached from the internet (a typical Docker setup), set `BUDGET_WEBHOOKS=0`: imports then run every 6 hours, on **Refresh**, and a minute after a connection finishes. Behind a public `https://` address they are on by default.
 6. **The schedule.** Imports run one page per tick: a 2-minute cron on Workers (see [Cloudflare](cloudflare.md#cron)), a 60-second interval on Docker and Node. A tick does nothing while Budget is off or Plaid has no keys.
+7. **The webhook address.** With webhooks on, Plaid is given `PUBLIC_URL` plus `/api/budget/plaid/webhook`, so `PUBLIC_URL` must be `https://` and reachable from the internet. That one route needs no sign-in: Plaid signs each call with a token, and Kinwall checks the signature, the body's hash and that the call is fresh before doing anything. A webhook only tells Kinwall to check a bank soon or updates its status. It never carries transaction data in. If your reverse proxy filters paths, let that route through. `BUDGET_SYNC_PAGE_SIZE` and `BUDGET_CONNECTION_LIMIT` are described in the table above.
+8. **Trying it against Plaid.** Tests never call Plaid. To run the one real round trip against Plaid's sandbox with your sandbox keys in `server/.dev.vars`, run `cd server && PLAID_SANDBOX_TESTS=1 npm test -- test/budget-sandbox.test.ts`. It refuses to run against production keys.
 
 ### Precedence for provider settings
 

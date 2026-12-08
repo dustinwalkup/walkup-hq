@@ -29,7 +29,9 @@ let transactions: Transaction[] = []
 let rules: BudgetRule[] = []
 let rev = 1
 // Release 2: bank connections. Fake banks only. `?bank=off` shows Plaid not set up; `?bank=full` has every connection used;
-// `?bank=plaid-fails` makes Disconnect say the bank may still list Kinwall.
+// `?bank=plaid-fails` makes Disconnect say the bank may still list Kinwall (and Refresh not reach the bank);
+// `?bank=left2` has 8 of 10 used; `?bank=revoked` adds a bank whose access was removed; `?bank=expires` makes Harbor Bank's access end soon;
+// `?bank=checked` has Harbor Bank just checked, so Refresh says when it works again.
 let connections: BankConnection[] = []
 let connectionsUsed = 2
 const links = new Map<string, { connectionId: string | null; polls: number; reconnect: string | null; outcome: CheckAnswer['status'] | null }>()
@@ -116,14 +118,14 @@ function seedBank() {
   const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
   connections = [
     {
-      id: 'c-harbor', institutionName: 'Harbor Bank', status: 'ok', expiresSoon: false, lastSyncedAt: ago(12), createdBy: 'm1', matchLinkId: null,
+      id: 'c-harbor', institutionName: 'Harbor Bank', status: 'ok', expiresSoon: false, lastSyncedAt: ago(12), createdBy: 'm1', refreshAvailableAt: null, matchLinkId: null,
       accounts: [
         account({ id: 'acct-checking', connectionId: 'c-harbor', institutionName: 'Harbor Bank', name: 'Everyday Checking', mask: '1234' }),
         account({ id: 'acct-savings', connectionId: 'c-harbor', institutionName: 'Harbor Bank', name: 'Rainy Day Savings', mask: '5678', subtype: 'savings', inBudget: false }),
       ],
     },
     {
-      id: 'c-blue', institutionName: 'Blue Credit', status: 'needs_login', expiresSoon: false, lastSyncedAt: ago(60 * 30), createdBy: 'm2', matchLinkId: null,
+      id: 'c-blue', institutionName: 'Blue Credit', status: 'needs_login', expiresSoon: false, lastSyncedAt: ago(60 * 30), createdBy: 'm2', refreshAvailableAt: null, matchLinkId: null,
       accounts: [account({ id: 'acct-card', connectionId: 'c-blue', institutionName: 'Blue Credit', name: 'Rewards Card', mask: '4321', type: 'credit', subtype: 'credit card' })],
     },
   ]
@@ -155,6 +157,16 @@ function init() {
   const empty = typeof location !== 'undefined' && new URLSearchParams(location.search).get('budget') === 'empty'
   seedBank()
   if (bankMode() === 'full') connectionsUsed = 10
+  if (bankMode() === 'left2') connectionsUsed = 8
+  if (bankMode() === 'expires') connections[0].expiresSoon = true
+  if (bankMode() === 'checked') refreshedAt.set('c-harbor', Date.now() - 3 * 60_000)
+  if (bankMode() === 'revoked') {
+    connections.push({
+      id: 'c-green', institutionName: 'Green Valley Bank', status: 'revoked', expiresSoon: false, lastSyncedAt: new Date(Date.now() - 86_400_000 * 3).toISOString(), createdBy: 'm1', refreshAvailableAt: null, matchLinkId: null,
+      accounts: [account({ id: 'acct-green', connectionId: 'c-green', institutionName: 'Green Valley Bank', name: 'Joint Checking', mask: '7788' })],
+    })
+    connectionsUsed = 3
+  }
   if (empty) { startMonth = thisMonth; return }
   seedGroups()
   seedPlans(thisMonth)
@@ -351,14 +363,25 @@ function categoriesRoute(method: string, id: string | undefined, body: any) {
 const slotsLeft = () => Math.max(0, 10 - connectionsUsed)
 const candidate = (a: BudgetAccount) => ({ accountId: a.id, name: a.name, mask: a.mask })
 
+// What the server does: both sides leave the match and go back to Uncategorized, except a side someone re-sorted, which keeps its choice.
 function unlink(id: string | undefined) {
   const other = id ? pairs.get(id) : undefined
   const rows = transactions.filter(x => x.id === id || x.id === other)
-  if (!rows.length) throw fail(404, 'Transaction not found')
-  for (const x of rows) { x.state = 'uncategorized'; x.sortedBy = null; x.linkKind = null; x.splits = []; x.version += 1; pairs.delete(x.id) }
+  if (!rows.length) throw fail(404, 'Not found')
+  if (!other) throw fail(400, say("This transaction isn't matched with another one."))
+  for (const x of rows) {
+    if (x.state === 'excluded' && x.sortedBy === 'transfer') { x.state = 'uncategorized'; x.splits = [] }
+    x.linkKind = null; x.version += 1; pairs.delete(x.id)
+  }
   bump()
-  return copy(rows.find(x => x.id === id)!)
+  return { transactions: copy(rows) }
 }
+
+/** Refresh works once per bank every 15 minutes: `refreshAvailableAt` says when it works again. */
+const REFRESH_MS = 15 * 60_000
+const refreshedAt = new Map<string, number>()
+const availableAt = (id: string) => { const at = (refreshedAt.get(id) ?? 0) + REFRESH_MS; return at > Date.now() ? new Date(at).toISOString() : null }
+const withRefresh = (c: BankConnection): BankConnection => ({ ...copy(c), refreshAvailableAt: availableAt(c.id) })
 
 function bankRoute(what: string, method: string, id: string | undefined, action: string | undefined, q: URLSearchParams, body: any) {
   if (what === 'accounts') {
@@ -375,22 +398,31 @@ function bankRoute(what: string, method: string, id: string | undefined, action:
     const c = connections.find(x => x.id === id)
     if (!c) throw fail(404, 'Not found')
     if (method === 'POST' && action === 'refresh') {
-      if (c.lastSyncedAt && Date.now() - new Date(c.lastSyncedAt).getTime() < 15 * 60_000) throw fail(429, 'Checked a moment ago. Try again in a few minutes.')
-      c.lastSyncedAt = new Date().toISOString(); c.status = 'ok'; bump()
-      return { ok: true }
+      if (c.status === 'disconnected') throw fail(400, say('That bank was disconnected.'))
+      if (c.status === 'needs_login' || c.status === 'revoked') throw fail(409, say('This bank needs you to sign in again. Use Reconnect.'))
+      if (c.matchLinkId) throw fail(409, say('Choose which accounts are which first.'))
+      const at = availableAt(c.id)
+      if (at) throw fail(429, say('Checked a moment ago. Try again in a few minutes.'), { error: 'Checked a moment ago. Try again in a few minutes.', lastSyncedAt: c.lastSyncedAt, availableAt: at })
+      const reachable = bankMode() !== 'plaid-fails'
+      const now = new Date().toISOString()
+      refreshedAt.set(c.id, Date.now())
+      if (reachable) { c.lastSyncedAt = now; c.status = 'ok' } else c.status = 'trouble'
+      bump()
+      return { status: c.status, lastSyncedAt: c.lastSyncedAt, lastRefreshAt: now, checked: reachable, importing: false }
     }
     if (method === 'DELETE') {
       c.status = 'disconnected'; c.expiresSoon = false
       if (q.get('deleteTransactions') === 'true') { const ids = new Set(c.accounts.map(a => a.id)); transactions = transactions.filter(x => !x.accountId || !ids.has(x.accountId)) }
       bump()
-      return { removedAtPlaid: bankMode() !== 'plaid-fails' }
+      const removedAtPlaid = bankMode() !== 'plaid-fails'
+      return { removedAtPlaid, bankMayStillList: !removedAtPlaid, transactionsDeleted: q.get('deleteTransactions') === 'true', message: removedAtPlaid ? null : say('Disconnected here. {bank} may still list Kinwall as connected.', { bank: c.institutionName }) }
     }
     throw fail(404, 'Not found')
   }
   if (what === 'connections') {
     // Importing finishes a few seconds after a bank is connected.
     if (importingUntil && Date.now() > importingUntil) { importingUntil = 0; for (const c of connections) if (c.status === 'importing') { c.status = 'ok'; c.lastSyncedAt = new Date().toISOString() } }
-    return { connections: copy(connections), connectionsUsed, connectionLimit: 10 }
+    return { connections: connections.map(withRefresh), connectionsUsed, connectionLimit: 10 }
   }
   // what === 'connect'
   if (!id) {
@@ -442,7 +474,7 @@ function bankRoute(what: string, method: string, id: string | undefined, action:
     account({ id: uid(), connectionId: cid, institutionName: 'Maple Credit Union', name: 'Family Checking', mask: '9012' }),
     account({ id: uid(), connectionId: cid, institutionName: 'Maple Credit Union', name: 'Rainy Savings', mask: '3456', subtype: 'savings', inBudget: false }),
   ]
-  const conn: BankConnection = { id: cid, institutionName: 'Maple Credit Union', status: 'importing', expiresSoon: false, lastSyncedAt: null, accounts: fresh, createdBy: 'm1', matchLinkId: null }
+  const conn: BankConnection = { id: cid, institutionName: 'Maple Credit Union', status: 'importing', expiresSoon: false, lastSyncedAt: null, accounts: fresh, createdBy: 'm1', refreshAvailableAt: null, matchLinkId: null }
   connections.push(conn); link.connectionId = cid; bump()
   const asks = fresh.map(a => ({ plaidAccountId: a.id, name: a.name, mask: a.mask, type: a.type, candidates: disconnected.filter(d => d.subtype === a.subtype).map(candidate) })).filter(a => a.candidates.length)
   if (asks.length) { conn.matchLinkId = id; link.outcome = 'needs_match'; return answer('needs_match', { asks }) }

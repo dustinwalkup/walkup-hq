@@ -116,7 +116,7 @@ rule leaves the transactions it sorted where they are.
 
 The **Accounts** tab brings your transactions in from your banks, so you don't type them. It is
 optional: Budget works with transactions added by hand. Bank connections need the server to have
-Plaid set up (see [Configuration](../self-hosting/configuration.md)). Without it, the tab says
+Plaid set up (see [Bank connections in Configuration](../self-hosting/configuration.md#budget-bank-connections-plaid)). Without it, the tab says
 "Bank connections aren't set up on this server. You can still add transactions by hand."
 
 ### Connect a bank
@@ -146,8 +146,11 @@ money, and it never sees your bank username or password.
 
 The Accounts tab shows "3 of 10 bank connections used". Every connection you ever make uses one,
 including a duplicate that was removed, and **disconnecting does not give one back** (this follows
-the current Plaid plan). **Reconnect** keeps the same connection, so it uses none. When every
-connection is used, **Connect a bank** is off and says why. You can still add transactions by hand.
+the current Plaid plan). **Reconnect** keeps the same connection, so it uses none. Connecting the
+same bank again after you disconnected it uses a new one. When 2 or fewer are left, **Connect a
+bank** says how many. When every connection is used, it is off and says why. You can still add
+transactions by hand. Whoever runs the server can change the limit (see
+[Configuration](../self-hosting/configuration.md)).
 
 ### Keep a bank working
 
@@ -158,12 +161,20 @@ Each bank shows its state in words, with when it was last updated and who added 
 * **Needs you to sign in again**: use **Reconnect**. You sign in on the bank's page again and
   importing picks up where it stopped. The accounts and transactions stay, and no bank connection
   is used. A line above the Budget tabs also offers **Reconnect** while a bank needs it, or says
-  its access ends soon.
-* **Having trouble**: the bank isn't answering. Kinwall keeps trying on its own.
-* **Disconnected**: importing has stopped; the transactions stay.
+  its access ends soon ("Access ends soon" on the bank, with **Reconnect** there too).
+* **Bank access removed**: the bank says Kinwall's access is gone, for example because you removed
+  it in your bank's own settings. Its history stays. Disconnect it, then connect it again to keep
+  importing; that uses a new bank connection.
+* **Having trouble**: "[bank] isn't responding. We'll keep trying." Kinwall retries on its own.
+* **Disconnected**: importing has stopped; the transactions stay. The bank stays in the list with
+  its accounts.
 
-**Refresh** checks one bank for new transactions now, at most once every 15 minutes. Kinwall also
-checks on its own.
+**Last updated** says when Kinwall last heard from the bank. **Refresh** checks one bank for new
+transactions now, once every 15 minutes per bank. Right after a check, **Refresh** is off and says
+when it works again ("You can check again in 12 minutes"). It is also off while a bank needs you to
+sign in again, or while its accounts wait to be matched. Kinwall checks on its own as well, and
+sooner when your bank tells it something new arrived (if the server can be reached by your bank;
+see [Configuration](../self-hosting/configuration.md#budget-bank-connections-plaid)).
 
 ### Accounts that look like ones you had
 
@@ -178,18 +189,25 @@ On the bank's **More…** sheet, choose **Disconnect this bank**. The dialog `Di
 says the bank connection isn't given back, and that its transactions stay in the budget unless you
 tick **Also delete its transactions**. Kinwall removes the connection at your bank's data provider
 and deletes the stored access. If that last step fails, you still get **Disconnected here. [bank]
-may still list Kinwall as connected.** Its accounts and transactions stay as disconnected history.
+may still list Kinwall as connected.** In that case you can also remove Kinwall in your bank's own
+settings. The bank connection still counts as used. Its accounts and transactions stay as history
+from a disconnected bank. With **Also delete its transactions**, they are deleted instead; your plan,
+categories and rules stay either way.
 
 ### Pending, transfers and card payments
 
-Pending charges show **Pending** and are information only; they count when they post (see [Plan
-the month](#plan-the-month)). Money moved between your own connected accounts, and card payments
-(the payment leaving a checking account and arriving on a card), are matched and left out of the
-budget so nothing counts twice. Both sides stay in the list, labeled **Transfer** or **Card
-payment**. Open one and choose **Undo match** to put both sides back in **To sort**, for example to
-count a move into savings in a category like "Emergency fund". A row that only *looks* like a
-transfer, with no match, is never hidden: it stays in To sort with the hint "Looks like a transfer
-or card payment".
+Pending charges show **Pending** and count zero until they post (see [Plan the
+month](#plan-the-month)). Your choices follow the charge: if you sort a pending charge, the choice
+stays when it posts, even if the bank changes its details or amount a little.
+
+Money moved between your own connected accounts, and card payments (the payment leaving a checking
+account and arriving on a card), are matched and left out of the budget so nothing counts twice,
+but only when one side looks like a transfer or card payment. Both sides stay in the list, labeled
+**Transfer** or **Card payment**. If nothing matches, the row stays in **To sort** with the hint
+"Looks like a transfer or card payment", and is never hidden. Open a matched row and choose **Undo
+match**: both sides go back to **To sort** (Uncategorized) and aren't matched again by themselves,
+unless someone sorted one side meanwhile, which keeps its category. That is also how to count a
+move into savings in a category like "Emergency fund".
 
 ### What Kinwall keeps
 

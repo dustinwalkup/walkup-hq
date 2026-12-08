@@ -15,7 +15,7 @@ import {
   addDifference, addDifferenceLabel, categoryOptions, usableCategories, addMonths, amountField, amountText, categoryLabel, directionText, monthLabel, monthOf, parseAmount, reviewText, splitDifference, splitsHint, transactionBadges,
 } from './budget.ts'
 import { checkSplits } from './budget-math.ts'
-import { matchedNotice } from './budget-bank.ts'
+import { matchedNotice, unlinkedText } from './budget-bank.ts'
 
 type Part = { categoryId: string; text: string }
 
@@ -98,7 +98,7 @@ export function BudgetSortSheet({ tx: given, data, recent, addedBy, onClose, onC
   // A matched transfer or card payment can be undone: both sides go back to To sort (R12.5).
   const undoMatch = async () => {
     setBusy(true)
-    try { await budgetApi.unlinkTransaction(tx.id); onChanged(); onClose(); toast(t('Match undone: both sides are back in To sort')) } catch (e) { toast(e instanceof Error ? e.message : t("Couldn't save. Try again."), true) } finally { setBusy(false) }
+    try { const done = await budgetApi.unlinkTransaction(tx.id); onChanged(); onClose(); toast(unlinkedText(done.transactions)) } catch (e) { toast(e instanceof Error ? e.message : t("Couldn't save. Try again."), true) } finally { setBusy(false) }
   }
   const purchaseMonth = monthOf(tx.date)
   const monthChoices = [addMonths(purchaseMonth, -1), purchaseMonth, addMonths(purchaseMonth, 1)]

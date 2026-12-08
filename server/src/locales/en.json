@@ -778,6 +778,7 @@
   "error|This bank was connected with a different set of Plaid keys, so it can't be reconnected here. Connect it again as a new bank connection.": "This bank was connected with a different set of Plaid keys, so it can't be reconnected here. Connect it again as a new bank connection.",
   "error|This bank was disconnected. Connect it again as a new bank connection.": "This bank was disconnected. Connect it again as a new bank connection.",
   "error|This bank was just checked. You can check again in {minutes} min.": "This bank was just checked. You can check again in {minutes} min.",
+  "error|This bank's access was removed. Disconnect it, then connect it again as a new bank connection.": "This bank's access was removed. Disconnect it, then connect it again as a new bank connection.",
   "error|This can be answered from their own device or a parent's": "This can be answered from their own device or a parent's",
   "error|This chore has already been ticked off.": "This chore has already been ticked off.",
   "error|This chore has been handed to someone else for that day.": "This chore has been handed to someone else for that day.",

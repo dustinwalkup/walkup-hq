@@ -355,7 +355,8 @@ export async function refreshConnection(env: Env, id: string, now: Date = new Da
     .first<{ id: string; status: string; access_token: string | null; next_sync_at: string | null; last_synced_at: string | null; last_refresh_at: string | null }>();
   if (!c) throw new ConnectError(stored('error', 'Not found'), 404);
   if (c.status === 'disconnected' || !c.access_token) throw new ConnectError(stored('error', 'This bank was disconnected. Connect it again as a new bank connection.'), 400);
-  if (c.status === 'needs_login' || c.status === 'revoked') throw new ConnectError(stored('error', 'This bank needs you to sign in again. Use Reconnect.'), 409);
+  if (c.status === 'needs_login') throw new ConnectError(stored('error', 'This bank needs you to sign in again. Use Reconnect.'), 409);
+  if (c.status === 'revoked') throw new ConnectError(stored('error', "This bank's access was removed. Disconnect it, then connect it again as a new bank connection."), 409);
   if (!c.next_sync_at) throw new ConnectError(stored('error', 'Choose which accounts are which first, then the bank can be checked.'), 409);
   const at = now.toISOString();
   const before = new Date(now.getTime() - REFRESH_COOLDOWN_MS).toISOString();
